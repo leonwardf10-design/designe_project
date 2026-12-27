@@ -52,8 +52,7 @@ renderer.domElement.setAttribute("aria-label", "Интерактивная тр�
 sceneHost.appendChild(renderer.domElement);
 
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true;
-controls.dampingFactor = 0.08;
+controls.enableDamping = false;
 controls.enablePan = false;
 controls.minPolarAngle = 0.12;
 controls.maxPolarAngle = Math.PI * 0.49;
@@ -77,6 +76,7 @@ let roomRoot = new THREE.Group();
 scene.add(roomRoot);
 let toastTimer;
 let saveTimer;
+let renderQueued = false;
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -404,22 +404,74 @@ function createFurnitureGroup(item) {
   return group;
 }
 
+function furnitureIsSolid(group) {
+  return group?.userData.furnitureId && !["rug", "lamp"].includes(group.userData.furnitureId);
+}
+
+function furnitureBounds(group) {
+  group.updateMatrixWorld(true);
+  return new THREE.Box3().setFromObject(group);
+}
+
+function boundsOverlap(first, second, gap = 0.06) {
+  return first.max.x + gap > second.min.x && first.min.x - gap < second.max.x
+    && first.max.z + gap > second.min.z && first.min.z - gap < second.max.z;
+}
+
+function furniturePositionIsValid(group) {
+  const bounds = furnitureBounds(group);
+  const edge = 0.07;
+  if (bounds.min.x < -state.width / 2 + edge || bounds.max.x > state.width / 2 - edge
+    || bounds.min.z < -state.depth / 2 + edge || bounds.max.z > state.depth / 2 - edge) return false;
+  if (!furnitureIsSolid(group)) return true;
+  return !roomRoot.children.some((other) => {
+    if (other === group || !furnitureIsSolid(other)) return false;
+    return boundsOverlap(bounds, furnitureBounds(other));
+  });
+}
+
+function findFreeFurniturePosition(group) {
+  const original = { x: group.position.x, z: group.position.z };
+  if (furniturePositionIsValid(group)) return true;
+
+  const candidates = [];
+  const step = 0.28;
+  for (let x = -state.width / 2 + 0.25; x <= state.width / 2 - 0.25; x += step) {
+    for (let z = -state.depth / 2 + 0.25; z <= state.depth / 2 - 0.25; z += step) {
+      candidates.push({ x, z, distance: (x - original.x) ** 2 + (z - original.z) ** 2 });
+    }
+  }
+  candidates.sort((a, b) => a.distance - b.distance);
+  for (const candidate of candidates) {
+    group.position.set(candidate.x, 0, candidate.z);
+    if (furniturePositionIsValid(group)) {
+      state.positions[group.userData.furnitureId] = { x: group.position.x, z: group.position.z };
+      return true;
+    }
+  }
+  group.position.set(original.x, 0, original.z);
+  group.updateMatrixWorld(true);
+  return false;
+}
+
 function constrainFurnitureGroup(group) {
   group.updateMatrixWorld(true);
-  const bounds = new THREE.Box3().setFromObject(group);
+  const bounds = furnitureBounds(group);
   const minOffsetX = bounds.min.x - group.position.x;
   const maxOffsetX = bounds.max.x - group.position.x;
   const minOffsetZ = bounds.min.z - group.position.z;
   const maxOffsetZ = bounds.max.z - group.position.z;
-  const edge = 0.08;
+  const edge = 0.07;
   const minX = -state.width / 2 + edge - minOffsetX;
   const maxX = state.width / 2 - edge - maxOffsetX;
   const minZ = -state.depth / 2 + edge - minOffsetZ;
   const maxZ = state.depth / 2 - edge - maxOffsetZ;
   group.position.x = minX <= maxX ? Math.min(maxX, Math.max(minX, group.position.x)) : -(minOffsetX + maxOffsetX) / 2;
   group.position.z = minZ <= maxZ ? Math.min(maxZ, Math.max(minZ, group.position.z)) : -(minOffsetZ + maxOffsetZ) / 2;
+  const placed = findFreeFurniturePosition(group);
   state.positions[group.userData.furnitureId] = { x: group.position.x, z: group.position.z };
   group.updateMatrixWorld(true);
+  return placed;
 }
 
 function addSofa() {
@@ -634,7 +686,8 @@ function paintFurniture(group, color) {
     const materials = Array.isArray(object.material) ? object.material : [object.material];
     for (const item of materials) {
       if (!item.color || item.emissive && item.emissiveIntensity > 0.5) continue;
-      item.color.lerp(paint, 0.72);
+      item.userData.furnitureBaseColor ||= item.color.clone();
+      item.color.copy(item.userData.furnitureBaseColor).lerp(paint, 0.72);
     }
   });
 }
@@ -644,6 +697,7 @@ function installFurniturePivot(group) {
   const bounds = new THREE.Box3().setFromObject(group);
   const center = bounds.getCenter(new THREE.Vector3()).sub(group.position);
   const pivot = new THREE.Group();
+  pivot.userData.furniturePivot = true;
   pivot.position.set(center.x, 0, center.z);
   const children = [...group.children];
   for (const child of children) {
@@ -684,6 +738,7 @@ function renderRoom() {
     rug: addRug,
     tv: addTv,
   };
+  const skippedItems = [];
   for (const item of state.furniture) {
     const childIndex = roomRoot.children.length;
     builders[item]?.();
@@ -691,8 +746,18 @@ function renderRoom() {
     if (group?.userData.furnitureId) {
       installFurniturePivot(group);
       if (state.itemColors[item]) paintFurniture(group, state.itemColors[item]);
-      constrainFurnitureGroup(group);
+      if (!constrainFurnitureGroup(group)) {
+        roomRoot.remove(group);
+        cleanGroup(group);
+        skippedItems.push(item);
+      }
     }
+  }
+  if (skippedItems.length) {
+    state.furniture = state.furniture.filter((item) => !skippedItems.includes(item));
+    if (!state.furniture.includes(state.activeFurniture)) state.activeFurniture = state.furniture[0] || furnitureItems[0];
+    syncControls();
+    showToast(`Не хватило места: ${skippedItems.map((item) => furnitureNames[item]).join(", ")}`);
   }
   updateSummary();
   updateFurnitureCount();
@@ -702,6 +767,7 @@ function renderRoom() {
   syncWallControls();
   updateViewMode();
   scheduleSave();
+  requestSceneRender();
 }
 
 function formatMeters(value) {
@@ -899,6 +965,7 @@ function syncControls() {
   document.querySelectorAll(".furniture-card").forEach((button) => {
     const selected = state.furniture.includes(button.dataset.item);
     button.classList.toggle("selected", selected);
+    button.classList.toggle("active-item", button.dataset.item === state.activeFurniture);
     button.setAttribute("aria-pressed", String(selected));
   });
 }
@@ -934,13 +1001,19 @@ function resizeRenderer() {
   renderer.setSize(bounds.width, bounds.height, false);
   camera.aspect = bounds.width / bounds.height;
   camera.updateProjectionMatrix();
+  requestSceneRender();
 }
 
-function animate() {
-  requestAnimationFrame(animate);
-  controls.update();
-  renderer.render(scene, camera);
+function requestSceneRender() {
+  if (renderQueued) return;
+  renderQueued = true;
+  requestAnimationFrame(() => {
+    renderQueued = false;
+    renderer.render(scene, camera);
+  });
 }
+
+controls.addEventListener("change", requestSceneRender);
 
 function furnitureAtEvent(event) {
   const bounds = renderer.domElement.getBoundingClientRect();
@@ -1008,8 +1081,30 @@ function onScenePointerMove(event) {
   if (!point) return;
   const x = point.x + activeDrag.offsetX;
   const z = point.z + activeDrag.offsetZ;
-  activeDrag.group.position.x = activeDrag.minX <= activeDrag.maxX ? Math.min(activeDrag.maxX, Math.max(activeDrag.minX, x)) : activeDrag.group.position.x;
-  activeDrag.group.position.z = activeDrag.minZ <= activeDrag.maxZ ? Math.min(activeDrag.maxZ, Math.max(activeDrag.minZ, z)) : activeDrag.group.position.z;
+  const group = activeDrag.group;
+  const targetX = activeDrag.minX <= activeDrag.maxX ? Math.min(activeDrag.maxX, Math.max(activeDrag.minX, x)) : group.position.x;
+  const targetZ = activeDrag.minZ <= activeDrag.maxZ ? Math.min(activeDrag.maxZ, Math.max(activeDrag.minZ, z)) : group.position.z;
+  const tryPosition = (nextX, nextZ) => {
+    const previousX = group.position.x;
+    const previousZ = group.position.z;
+    group.position.x = nextX;
+    group.position.z = nextZ;
+    if (furniturePositionIsValid(group)) {
+      state.positions[group.userData.furnitureId] = { x: nextX, z: nextZ };
+      return true;
+    }
+    group.position.x = previousX;
+    group.position.z = previousZ;
+    group.updateMatrixWorld(true);
+    return false;
+  };
+  const previousX = group.position.x;
+  const previousZ = group.position.z;
+  if (!tryPosition(targetX, targetZ)) {
+    if (targetX !== previousX) tryPosition(targetX, previousZ);
+    if (targetZ !== previousZ) tryPosition(group.position.x, targetZ);
+  }
+  requestSceneRender();
 }
 
 function finishFurnitureDrag(event) {
@@ -1028,6 +1123,22 @@ renderer.domElement.addEventListener("pointerdown", onScenePointerDown, { captur
 renderer.domElement.addEventListener("pointermove", onScenePointerMove);
 renderer.domElement.addEventListener("pointerup", finishFurnitureDrag);
 renderer.domElement.addEventListener("pointercancel", finishFurnitureDrag);
+
+let wheelRotationRemainder = 0;
+renderer.domElement.addEventListener("wheel", (event) => {
+  if (state.mode !== "room") return;
+  const group = furnitureAtEvent(event);
+  if (!group) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  state.activeFurniture = group.userData.furnitureId;
+  syncControls();
+  wheelRotationRemainder += event.deltaY;
+  const steps = Math.trunc(wheelRotationRemainder / 45);
+  if (!steps) return;
+  wheelRotationRemainder -= steps * 45;
+  setFurnitureRotation((state.rotations[state.activeFurniture] || 0) + Math.sign(steps) * 15);
+}, { passive: false, capture: true });
 
 function handleDimensionInput(event) {
   const key = event.currentTarget.id;
@@ -1096,7 +1207,10 @@ document.querySelector("#selected-furniture-color").addEventListener("input", (e
   const color = event.currentTarget.value;
   state.itemColors[state.activeFurniture] = color;
   document.querySelector("#selected-furniture-hex").textContent = color.toUpperCase();
-  renderRoom();
+  const group = roomRoot.children.find((child) => child.userData.furnitureId === state.activeFurniture);
+  if (group) paintFurniture(group, color);
+  requestSceneRender();
+  scheduleSave();
 });
 
 document.querySelector("#furniture-color").addEventListener("input", (event) => {
@@ -1104,15 +1218,36 @@ document.querySelector("#furniture-color").addEventListener("input", (event) => 
   for (const item of furnitureItems) state.itemColors[item] = state.furnitureColor;
   document.querySelector("#furniture-hex").textContent = state.furnitureColor.toUpperCase();
   syncControls();
-  renderRoom();
+  for (const group of roomRoot.children) {
+    if (group.userData.furnitureId) paintFurniture(group, state.furnitureColor);
+  }
+  requestSceneRender();
+  scheduleSave();
 });
 
 function setFurnitureRotation(value) {
   const item = state.activeFurniture;
   const rotation = ((Math.round(value / 15) * 15) % 360 + 360) % 360;
+  const previous = state.rotations[item] || 0;
+  const group = roomRoot.children.find((child) => child.userData.furnitureId === item);
+  const pivot = group?.children.find((child) => child.userData.furniturePivot);
   state.rotations[item] = rotation;
+  if (group && pivot) {
+    const previousPosition = { x: group.position.x, z: group.position.z };
+    pivot.rotation.y = THREE.MathUtils.degToRad(rotation);
+    group.userData.rotationDegrees = rotation;
+    if (!constrainFurnitureGroup(group)) {
+      pivot.rotation.y = THREE.MathUtils.degToRad(previous);
+      group.userData.rotationDegrees = previous;
+      group.position.set(previousPosition.x, 0, previousPosition.z);
+      state.rotations[item] = previous;
+      state.positions[item] = previousPosition;
+      showToast("Оставьте немного места вокруг мебели");
+    }
+  }
   syncControls();
-  renderRoom();
+  requestSceneRender();
+  scheduleSave();
 }
 
 document.querySelector("#rotation-slider").addEventListener("input", (event) => setFurnitureRotation(Number(event.currentTarget.value)));
@@ -1416,6 +1551,5 @@ syncControls();
 renderRoom();
 setCameraHome();
 resizeRenderer();
-animate();
 new ResizeObserver(resizeRenderer).observe(sceneHost);
 window.addEventListener("resize", resizeRenderer);
