@@ -74,6 +74,16 @@
           <div class="wall-actions"><button class="small-action" type="button" id="toggle-wall">＋ Добавить стену</button><button class="small-action" type="button" id="add-window">▱ Добавить окно</button></div>
           <div class="wall-status" id="wall-status"></div>
           <div class="window-list" id="window-list"></div>
+          <div class="window-editor" id="window-editor" hidden>
+            <strong id="window-editor-title">Параметры окна</strong>
+            <div class="window-dimension-grid">
+              <label>Ширина, м<input id="window-width" type="number" min="0.6" max="9.7" step="0.1" /></label>
+              <label>Высота, м<input id="window-height" type="number" min="0.5" max="4.3" step="0.1" /></label>
+              <label>Смещение от центра стены, м<input id="window-offset" type="number" min="-10" max="10" step="0.1" /><small>− и + двигают окно вдоль стены</small></label>
+              <label>От пола, м<input id="window-bottom" type="number" min="0.25" max="4.5" step="0.1" /></label>
+            </div>
+            <p class="inline-tip">Размер и положение окна ограничены габаритами стены.</p>
+          </div>
         </section>
 
         <section class="step-section">

@@ -81,6 +81,7 @@ const pointer = new THREE.Vector2();
 const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 let activeDrag = null;
 let activePlanDrag = null;
+let activeWindowId = state.windows[0]?.id || null;
 
 function readSavedState() {
   try {
@@ -135,6 +136,7 @@ function normalizeRoomSettings(candidate = {}) {
     height: clampNumber(window.height, 0.5, 2.2, 1.05),
     bottom: clampNumber(window.bottom, 0.25, 2.5, 0.9),
   })) : [];
+  next.windows = next.windows.map((window) => fitWindowToWall(window, window.wall === "back" || window.wall === "front" ? next.width : next.depth, next.height));
   next.windows = next.windows.filter((window) => next.walls.includes(window.wall));
   next.surfaceTextures = typeof next.surfaceTextures === "object" && next.surfaceTextures !== null ? {
     walls: typeof next.surfaceTextures.walls === "string" && next.surfaceTextures.walls.startsWith("data:image/") ? next.surfaceTextures.walls : "",
@@ -152,6 +154,16 @@ function normalizeRoomSettings(candidate = {}) {
 function clampNumber(value, min, max, fallback) {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? Math.min(max, Math.max(min, parsed)) : fallback;
+}
+
+function fitWindowToWall(window, length, roomHeight) {
+  const width = clampNumber(window.width, 0.6, Math.max(0.6, length - 0.3), 1.2);
+  const bottom = clampNumber(window.bottom, 0.25, Math.max(0.25, roomHeight - 0.7), 0.9);
+  const height = clampNumber(window.height, 0.5, Math.max(0.5, roomHeight - bottom - 0.2), 1.05);
+  const minOffset = -length / 2 + width / 2 + 0.08;
+  const maxOffset = length / 2 - width / 2 - 0.08;
+  const offset = clampNumber(window.offset, Math.min(minOffset, maxOffset), Math.max(minOffset, maxOffset), 0);
+  return { ...window, width, height, bottom, offset };
 }
 
 function colorShade(color, amount) {
@@ -245,12 +257,12 @@ function addWall(side) {
   shape.lineTo(length / 2, state.height);
   shape.lineTo(-length / 2, state.height);
   shape.closePath();
-  const windows = state.windows.filter((window) => window.wall === side);
+  const windows = state.windows.filter((window) => window.wall === side).map((window) => fitWindowToWall(window, length, state.height));
   for (const window of windows) {
-    const openingWidth = Math.min(window.width, Math.max(0.55, length - 0.3));
-    const center = clampNumber(window.offset, -length / 2 + openingWidth / 2 + 0.08, length / 2 - openingWidth / 2 - 0.08, 0);
-    const bottom = clampNumber(window.bottom, 0.25, Math.max(0.3, state.height - window.height - 0.2), 0.9);
-    const openingHeight = Math.min(window.height, Math.max(0.5, state.height - bottom - 0.12));
+    const openingWidth = window.width;
+    const center = window.offset;
+    const bottom = window.bottom;
+    const openingHeight = window.height;
     const hole = new THREE.Path();
     hole.moveTo(center - openingWidth / 2, bottom);
     hole.lineTo(center - openingWidth / 2, bottom + openingHeight);
@@ -264,10 +276,10 @@ function addWall(side) {
   wall.add(wallMesh);
   addBox(wall, [0, 0.065, 0.018], [length, 0.12, 0.045], colorShade(state.wallColor, 0.83), { castShadow: false });
   for (const window of windows) {
-    const openingWidth = Math.min(window.width, Math.max(0.55, length - 0.3));
-    const center = clampNumber(window.offset, -length / 2 + openingWidth / 2 + 0.08, length / 2 - openingWidth / 2 - 0.08, 0);
-    const bottom = clampNumber(window.bottom, 0.25, Math.max(0.3, state.height - window.height - 0.2), 0.9);
-    const openingHeight = Math.min(window.height, Math.max(0.5, state.height - bottom - 0.12));
+    const openingWidth = window.width;
+    const center = window.offset;
+    const bottom = window.bottom;
+    const openingHeight = window.height;
     const frame = "#f2eee7";
     const glass = new THREE.Mesh(new THREE.BoxGeometry(openingWidth - 0.07, openingHeight - 0.07, 0.025), new THREE.MeshStandardMaterial({ color: "#acd5df", emissive: "#4e8993", emissiveIntensity: 0.18, transparent: true, opacity: 0.68, roughness: 0.25, metalness: 0.08 }));
     glass.position.set(center, bottom + openingHeight / 2, 0.035);
@@ -622,6 +634,7 @@ function switchRoom(roomId, returnToRoomView = true) {
   if (!room) return;
   state = { ...normalizeRoomSettings(room.settings), apartmentRooms: state.apartmentRooms, activeRoomId: room.id, mode: returnToRoomView ? "room" : state.mode, activeFurniture: state.activeFurniture };
   if (!state.furniture.includes(state.activeFurniture)) state.activeFurniture = state.furniture[0] || furnitureItems[0];
+  activeWindowId = state.windows[0]?.id || null;
   syncControls();
   renderRoom();
   setCameraHome();
@@ -653,13 +666,15 @@ function renderApartmentPlan() {
     const lines = walls.map((side) => {
       const start = side === "back" ? [x, y, x + width, y] : side === "front" ? [x, y + depth, x + width, y + depth] : side === "left" ? [x, y, x, y + depth] : [x + width, y, x + width, y + depth];
       const normal = `<line class="wall-line" x1="${start[0]}" y1="${start[1]}" x2="${start[2]}" y2="${start[3]}" />`;
-      const windowOnWall = roomWindows.some((window) => window.wall === side);
-      if (!windowOnWall) return normal;
       const alongX = side === "back" || side === "front";
-      const center = alongX ? x + width / 2 : y + depth / 2;
-      const halfWindow = 0.62 * scale;
-      const marker = alongX ? `<line class="window-line" x1="${center - halfWindow}" y1="${start[1]}" x2="${center + halfWindow}" y2="${start[1]}" />` : `<line class="window-line" x1="${start[0]}" y1="${center - halfWindow}" x2="${start[0]}" y2="${center + halfWindow}" />`;
-      return normal + marker;
+      const markers = roomWindows.filter((window) => window.wall === side).map((source) => {
+        const window = fitWindowToWall(source, alongX ? settings.width : settings.depth, settings.height);
+        const center = side === "back" ? x + (settings.width / 2 + window.offset) * scale : side === "front" ? x + (settings.width / 2 - window.offset) * scale : side === "left" ? y + (settings.depth / 2 - window.offset) * scale : y + (settings.depth / 2 + window.offset) * scale;
+        const halfWindow = window.width * scale / 2;
+        const selected = room.id === state.activeRoomId && window.id === activeWindowId ? " selected" : "";
+        return alongX ? `<line class="window-line${selected}" x1="${center - halfWindow}" y1="${start[1]}" x2="${center + halfWindow}" y2="${start[1]}" />` : `<line class="window-line${selected}" x1="${start[0]}" y1="${center - halfWindow}" x2="${start[0]}" y2="${center + halfWindow}" />`;
+      }).join("");
+      return normal + markers;
     }).join("");
     const safeName = escapeXml(room.name);
     return `<g class="plan-room ${room.id === state.activeRoomId ? "active" : ""}" data-room-id="${escapeXml(room.id)}" tabindex="0" role="button" aria-label="Выбрать ${safeName}"><rect class="room-fill" x="${x}" y="${y}" width="${width}" height="${depth}" rx="4"/><g>${lines}</g><text class="room-label" x="${x + width / 2}" y="${y + depth / 2 - 4}">${safeName}</text><text class="room-size" x="${x + width / 2}" y="${y + depth / 2 + 14}">${formatMeters(settings.width)} × ${formatMeters(settings.depth)} м</text></g>`;
@@ -692,12 +707,31 @@ function updateViewMode() {
 }
 
 function syncWallControls() {
+  const activeWindow = state.windows.find((window) => window.id === activeWindowId);
+  if (activeWindow) document.querySelector("#wall-side").value = activeWindow.wall;
   const side = document.querySelector("#wall-side").value;
   const hasWall = state.walls.includes(side);
   document.querySelector("#toggle-wall").textContent = hasWall ? "− Убрать стену" : "＋ Добавить стену";
   document.querySelector("#wall-status").textContent = `${state.walls.length} стен · выбрана: ${wallNames[side]}`;
   const windows = state.windows.filter((window) => window.wall === side);
-  document.querySelector("#window-list").innerHTML = windows.map((window, index) => `<button type="button" class="window-chip" data-window-id="${escapeXml(window.id)}">Окно ${index + 1} ×</button>`).join("");
+  if (!windows.some((window) => window.id === activeWindowId)) activeWindowId = null;
+  document.querySelector("#window-list").innerHTML = windows.map((window, index) => `<span class="window-chip ${window.id === activeWindowId ? "active" : ""}"><button type="button" data-window-select="${escapeXml(window.id)}">Окно ${index + 1} · ${formatMeters(window.width)} × ${formatMeters(window.height)} м</button><button type="button" data-window-remove="${escapeXml(window.id)}" aria-label="Удалить окно">×</button></span>`).join("");
+  const editor = document.querySelector("#window-editor");
+  editor.hidden = !activeWindowId;
+  if (!activeWindowId) return;
+  const window = state.windows.find((item) => item.id === activeWindowId);
+  const length = window.wall === "back" || window.wall === "front" ? state.width : state.depth;
+  const fitted = fitWindowToWall(window, length, state.height);
+  document.querySelector("#window-editor-title").textContent = `Окно · ${wallNames[window.wall].toLowerCase()}`;
+  document.querySelector("#window-width").value = fitted.width;
+  document.querySelector("#window-width").max = Math.max(0.6, length - 0.3);
+  document.querySelector("#window-height").value = fitted.height;
+  document.querySelector("#window-height").max = Math.max(0.5, state.height - fitted.bottom - 0.2);
+  document.querySelector("#window-offset").value = fitted.offset;
+  document.querySelector("#window-offset").min = -length / 2 + fitted.width / 2 + 0.08;
+  document.querySelector("#window-offset").max = length / 2 - fitted.width / 2 - 0.08;
+  document.querySelector("#window-bottom").value = fitted.bottom;
+  document.querySelector("#window-bottom").max = Math.max(0.25, state.height - fitted.height - 0.2);
 }
 
 function updateSurfaceTextureStatus() {
@@ -974,12 +1008,16 @@ document.querySelector("#rotation-slider").addEventListener("input", (event) => 
 document.querySelector("#rotate-left").addEventListener("click", () => setFurnitureRotation((state.rotations[state.activeFurniture] || 0) - 15));
 document.querySelector("#rotate-right").addEventListener("click", () => setFurnitureRotation((state.rotations[state.activeFurniture] || 0) + 15));
 
-document.querySelector("#wall-side").addEventListener("change", syncWallControls);
+document.querySelector("#wall-side").addEventListener("change", (event) => {
+  activeWindowId = state.windows.find((window) => window.wall === event.currentTarget.value)?.id || null;
+  syncWallControls();
+});
 document.querySelector("#toggle-wall").addEventListener("click", () => {
   const side = document.querySelector("#wall-side").value;
   if (state.walls.includes(side)) {
     state.walls = state.walls.filter((wall) => wall !== side);
     state.windows = state.windows.filter((window) => window.wall !== side);
+    if (state.windows.every((window) => window.id !== activeWindowId)) activeWindowId = null;
   } else state.walls.push(side);
   renderRoom();
 });
@@ -994,17 +1032,47 @@ document.querySelector("#add-window").addEventListener("click", () => {
     return;
   }
   const offset = sameWallCount === 0 ? 0 : (sameWallCount === 1 ? -1 : 1) * Math.min(0.65, length / 4);
-  state.windows.push({ id: `window-${Date.now()}`, wall: side, offset, width: Math.min(1.2, length - 0.4), height: Math.min(1.05, state.height - 1.15), bottom: 0.9 });
+  const window = fitWindowToWall({ id: `window-${Date.now()}`, wall: side, offset, width: Math.min(1.2, length - 0.4), height: Math.min(1.05, state.height - 1.15), bottom: 0.9 }, length, state.height);
+  state.windows.push(window);
+  activeWindowId = window.id;
   renderRoom();
   showToast("Окно добавлено на стену");
 });
 
 document.querySelector("#window-list").addEventListener("click", (event) => {
-  const button = event.target.closest("[data-window-id]");
-  if (!button) return;
-  state.windows = state.windows.filter((window) => window.id !== button.dataset.windowId);
-  renderRoom();
+  const remove = event.target.closest("[data-window-remove]");
+  if (remove) {
+    const removing = state.windows.find((window) => window.id === remove.dataset.windowRemove);
+    state.windows = state.windows.filter((window) => window.id !== remove.dataset.windowRemove);
+    if (activeWindowId === remove.dataset.windowRemove) activeWindowId = state.windows.find((window) => window.wall === removing?.wall)?.id || null;
+    renderRoom();
+    return;
+  }
+  const select = event.target.closest("[data-window-select]");
+  if (!select) return;
+  activeWindowId = select.dataset.windowSelect;
+  syncWallControls();
+  renderApartmentPlan();
 });
+
+function updateSelectedWindow(field, rawValue) {
+  const window = state.windows.find((item) => item.id === activeWindowId);
+  if (!window) return;
+  const length = window.wall === "back" || window.wall === "front" ? state.width : state.depth;
+  const fitted = fitWindowToWall(window, length, state.height);
+  const value = Number(rawValue);
+  if (!Number.isFinite(value)) return;
+  if (field === "width") fitted.width = value;
+  if (field === "height") fitted.height = value;
+  if (field === "offset") fitted.offset = value;
+  if (field === "bottom") fitted.bottom = value;
+  Object.assign(window, fitWindowToWall(fitted, length, state.height));
+  renderRoom();
+}
+
+for (const field of ["width", "height", "offset", "bottom"]) {
+  document.querySelector(`#window-${field}`).addEventListener("change", (event) => updateSelectedWindow(field, event.currentTarget.value));
+}
 
 document.querySelector("#room-name").addEventListener("input", (event) => {
   const room = activeRoomRecord();
@@ -1030,6 +1098,7 @@ document.querySelector("#room-list").addEventListener("click", (event) => {
     if (removingActive) {
       state = { ...normalizeRoomSettings(nextRoom.settings), apartmentRooms: state.apartmentRooms, activeRoomId: nextRoom.id, mode: "room", activeFurniture: state.activeFurniture };
       if (!state.furniture.includes(state.activeFurniture)) state.activeFurniture = state.furniture[0] || furnitureItems[0];
+      activeWindowId = state.windows[0]?.id || null;
       syncControls();
       renderRoom();
       setCameraHome();
@@ -1056,6 +1125,7 @@ document.querySelector("#add-room").addEventListener("click", () => {
   const room = { id: `room-${Date.now()}`, name: `Комната ${state.apartmentRooms.length + 1}`, x: roomX, z: roomZ, settings };
   state.apartmentRooms.push(room);
   state = { ...settings, apartmentRooms: state.apartmentRooms, activeRoomId: room.id, mode: "room", activeFurniture: furnitureItems[0] };
+  activeWindowId = null;
   syncControls();
   renderRoom();
   setCameraHome();
@@ -1163,6 +1233,7 @@ document.querySelector("#save-project").addEventListener("click", () => {
 
 document.querySelector("#reset-project").addEventListener("click", () => {
   state = normalizeState({ ...defaults, furniture: [...defaults.furniture], positions: {}, apartmentRooms: undefined, activeRoomId: undefined, mode: "room" });
+  activeWindowId = null;
   syncControls();
   renderRoom();
   setCameraHome();

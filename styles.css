@@ -204,7 +204,17 @@ h1 { font: 700 24px/1.23 Manrope, sans-serif; letter-spacing: -.8px; }
 .remove-texture { color: #aa7564; }
 .wall-status, .texture-status { color: #999992; font-size: 9px; line-height: 1.5; margin-top: 9px; }
 .window-list { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
-.window-chip { border: 1px solid #d5e4e6; border-radius: 12px; background: #f1f8f8; padding: 4px 8px; color: #60878b; font-size: 9px; }
+.window-chip { display: inline-flex; align-items: center; border: 1px solid #d5e4e6; border-radius: 12px; overflow: hidden; background: #f1f8f8; color: #60878b; }
+.window-chip.active { border-color: #86b5bb; background: #e7f3f4; }
+.window-chip button { border: 0; background: transparent; padding: 5px 8px; color: inherit; font-size: 9px; cursor: pointer; }
+.window-chip button[data-window-remove] { padding-left: 2px; color: #9c8d89; font-size: 12px; }
+.window-editor { margin-top: 10px; padding: 10px; border: 1px solid #e8eff0; border-radius: 8px; background: #fbfefe; }
+.window-editor > strong { display: block; margin-bottom: 9px; color: #5b7f82; font: 700 10px Manrope, sans-serif; }
+.window-dimension-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.window-dimension-grid label { display: grid; gap: 5px; color: #777872; font-size: 9px; }
+.window-dimension-grid input { width: 100%; height: 33px; border: 1px solid #e5e9e7; border-radius: 6px; background: white; padding: 0 8px; color: #4a4b46; outline: 0; font-size: 11px; }
+.window-dimension-grid input:focus { border-color: #8eb6ba; box-shadow: 0 0 0 3px #79b4bd24; }
+.window-dimension-grid small { color: #aaa9a3; font-size: 8px; line-height: 1.35; }
 .texture-editor { border-top: 1px solid #f0efec; margin-top: 14px; padding-top: 12px; }
 .texture-actions { flex-wrap: wrap; }
 .object-editor { margin-top: 10px; padding: 10px; border: 1px solid #f0e9e3; border-radius: 8px; background: #fffcf9; }
@@ -228,6 +238,7 @@ h1 { font: 700 24px/1.23 Manrope, sans-serif; letter-spacing: -.8px; }
 .plan-room.active .room-fill { fill: #fbf0e9; stroke: #b9785c; stroke-width: 2.5; }
 .plan-room .wall-line { stroke: #78685b; stroke-width: 5; stroke-linecap: square; }
 .plan-room .window-line { stroke: #79b4bd; stroke-width: 5; stroke-linecap: square; }
+.plan-room .window-line.selected { stroke: #4a929a; stroke-width: 7; }
 .plan-room text { font-family: "DM Sans", sans-serif; fill: #605e58; text-anchor: middle; pointer-events: none; }
 .plan-room .room-label { font-size: 13px; font-weight: 700; }
 .plan-room .room-size { font-size: 10px; fill: #929087; }
