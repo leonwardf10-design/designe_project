@@ -72,6 +72,8 @@
         <details class="step-section" data-panel="walls" open>
           <summary class="step-title"><span class="step-number">4</span><div><h2>Стены и окна</h2><p>Выберите сторону комнаты и добавьте проёмы</p></div><i class="collapse-chevron" aria-hidden="true"></i></summary>
           <label class="select-field">Сторона комнаты<select id="wall-side"><option value="back">Дальняя стена</option><option value="front">Ближняя стена</option><option value="left">Левая стена</option><option value="right">Правая стена</option></select></label>
+          <label class="selected-wall-color"><span>Цвет выбранной стены</span><div class="color-picker"><input type="color" id="selected-wall-color" value="#e9e2d7" aria-label="Цвет выбранной стены" /><span id="selected-wall-hex">#E9E2D7</span></div></label>
+          <p class="inline-tip wall-color-tip">Выберите сторону выше, затем задайте ей свой цвет.</p>
           <div class="wall-actions"><button class="small-action" type="button" id="toggle-wall">＋ Добавить стену</button><button class="small-action" type="button" id="add-window">▱ Добавить окно</button></div>
           <div class="wall-status" id="wall-status"></div>
           <div class="window-list" id="window-list"></div>
@@ -84,13 +86,25 @@
               <label>От пола, м<input id="window-bottom" type="number" min="0.25" max="4.5" step="0.1" /></label>
             </div>
             <p class="inline-tip">Размер и положение окна ограничены габаритами стены.</p>
+            <div class="curtain-controls">
+              <label class="checkbox-row curtain-toggle"><input type="checkbox" id="curtain-enabled" /><span class="custom-check"></span><span>Добавить шторы на окно</span></label>
+              <div id="curtain-options" hidden>
+                <label class="select-field">Вид штор<select id="curtain-type"><option value="classic">Портьеры</option><option value="roman">Римские</option><option value="roller">Рулонные</option></select></label>
+                <label class="selected-wall-color curtain-color"><span>Цвет штор</span><div class="color-picker"><input type="color" id="curtain-color" value="#c8a9b5" aria-label="Цвет штор" /><span id="curtain-hex">#C8A9B5</span></div></label>
+                <div class="window-dimension-grid curtain-size-grid">
+                  <label>Ширина штор, м<input id="curtain-width" type="number" min="0.4" max="9.8" step="0.1" /></label>
+                  <label>Высота штор, м<input id="curtain-height" type="number" min="0.3" max="4.9" step="0.1" /></label>
+                </div>
+                <p class="inline-tip">Размер штор задаётся отдельно; портьеры открываются по краям окна.</p>
+              </div>
+            </div>
           </div>
         </details>
 
         <details class="step-section" data-panel="finishes" open>
           <summary class="step-title"><span class="step-number">5</span><div><h2>Цвет и отделка</h2><p>Настройте цвет стен, пола и потолка</p></div><i class="collapse-chevron" aria-hidden="true"></i></summary>
           <div class="finish-list">
-            <label class="finish-row"><span class="finish-icon wall-icon" aria-hidden="true"></span><span class="finish-name">Стены</span><div class="color-picker"><input type="color" id="wall-color" value="#e9e2d7" aria-label="Цвет стен" /><span id="wall-hex">#E9E2D7</span></div></label>
+            <label class="finish-row"><span class="finish-icon wall-icon" aria-hidden="true"></span><span class="finish-name">Все стены</span><div class="color-picker"><input type="color" id="wall-color" value="#e9e2d7" aria-label="Цвет всех стен" /><span id="wall-hex">#E9E2D7</span></div></label>
             <label class="finish-row"><span class="finish-icon ceiling-icon" aria-hidden="true"></span><span class="finish-name">Потолок</span><div class="color-picker"><input type="color" id="ceiling-color" value="#f7f5f0" aria-label="Цвет потолка" /><span id="ceiling-hex">#F7F5F0</span></div></label>
             <label class="finish-row"><span class="finish-icon floor-icon" aria-hidden="true"></span><span class="finish-name">Пол</span><div class="color-picker"><input type="color" id="floor-color" value="#b9906e" aria-label="Цвет пола" /><span id="floor-hex">#B9906E</span></div></label>
           </div>

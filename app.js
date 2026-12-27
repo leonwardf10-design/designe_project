@@ -7,6 +7,7 @@ const defaults = {
   depth: 5.2,
   height: 2.8,
   wallColor: "#e9e2d7",
+  wallColors: {},
   ceilingColor: "#f7f5f0",
   floorColor: "#b9906e",
   furnitureColor: "#a47e6b",
@@ -31,7 +32,7 @@ const furnitureItems = ["sofa", "bed", "table", "kitchen", "plant", "lamp", "arm
 const furnitureNames = { sofa: "Диван", bed: "Кровать", table: "Столик", kitchen: "Кухня", plant: "Растение", lamp: "Светильник", armchair: "Кресло", chair: "Стул", desk: "Рабочий стол", bookshelf: "Стеллаж", wardrobe: "Шкаф", dresser: "Комод", nightstand: "Тумба", rug: "Ковёр", tv: "ТВ-тумба" };
 const wallNames = { back: "Дальняя стена", front: "Ближняя стена", left: "Левая стена", right: "Правая стена" };
 const validWalls = Object.keys(wallNames);
-const roomSettingKeys = ["width", "depth", "height", "wallColor", "ceilingColor", "floorColor", "furnitureColor", "showCeiling", "furniture", "positions", "rotations", "itemColors", "walls", "windows", "surfaceTextures", "preset"];
+const roomSettingKeys = ["width", "depth", "height", "wallColor", "wallColors", "ceilingColor", "floorColor", "furnitureColor", "showCeiling", "furniture", "positions", "rotations", "itemColors", "walls", "windows", "surfaceTextures", "preset"];
 
 let state = readSavedState();
 const sceneHost = document.querySelector("#scene");
@@ -128,15 +129,20 @@ function normalizeRoomSettings(candidate = {}) {
     if (!/^#[0-9a-f]{6}$/i.test(next.itemColors[item] || "")) delete next.itemColors[item];
   }
   next.walls = Array.isArray(next.walls) ? [...new Set(next.walls.filter((side) => validWalls.includes(side)))] : [...defaults.walls];
-  next.windows = Array.isArray(next.windows) ? next.windows.slice(0, 12).map((window, index) => ({
-    id: typeof window.id === "string" ? window.id : `window-${index + 1}`,
-    wall: validWalls.includes(window.wall) ? window.wall : "back",
-    offset: clampNumber(window.offset, -5, 5, 0),
-    width: clampNumber(window.width, 0.6, 3.5, 1.2),
-    height: clampNumber(window.height, 0.5, 2.2, 1.05),
-    bottom: clampNumber(window.bottom, 0.25, 2.5, 0.9),
-  })) : [];
-  next.windows = next.windows.map((window) => fitWindowToWall(window, window.wall === "back" || window.wall === "front" ? next.width : next.depth, next.height));
+  next.wallColors = typeof next.wallColors === "object" && next.wallColors !== null && !Array.isArray(next.wallColors) ? Object.fromEntries(validWalls.filter((side) => /^#[0-9a-f]{6}$/i.test(next.wallColors[side] || "")).map((side) => [side, next.wallColors[side]])) : {};
+  next.windows = Array.isArray(next.windows) ? next.windows.slice(0, 12).map((window, index) => {
+    const side = validWalls.includes(window.wall) ? window.wall : "back";
+    const length = side === "back" || side === "front" ? next.width : next.depth;
+    const fitted = fitWindowToWall({
+      id: typeof window.id === "string" ? window.id : `window-${index + 1}`,
+      wall: side,
+      offset: clampNumber(window.offset, -5, 5, 0),
+      width: clampNumber(window.width, 0.6, 3.5, 1.2),
+      height: clampNumber(window.height, 0.5, 2.2, 1.05),
+      bottom: clampNumber(window.bottom, 0.25, 2.5, 0.9),
+    }, length, next.height);
+    return { ...fitted, curtain: normalizeCurtain(window.curtain, fitted, length, next.height) };
+  }) : [];
   next.windows = next.windows.filter((window) => next.walls.includes(window.wall));
   next.surfaceTextures = typeof next.surfaceTextures === "object" && next.surfaceTextures !== null ? {
     walls: typeof next.surfaceTextures.walls === "string" && next.surfaceTextures.walls.startsWith("data:image/") ? next.surfaceTextures.walls : "",
@@ -164,6 +170,21 @@ function fitWindowToWall(window, length, roomHeight) {
   const maxOffset = length / 2 - width / 2 - 0.08;
   const offset = clampNumber(window.offset, Math.min(minOffset, maxOffset), Math.max(minOffset, maxOffset), 0);
   return { ...window, width, height, bottom, offset };
+}
+
+function normalizeCurtain(curtain = {}, window, wallLength, roomHeight) {
+  const maxWidth = Math.max(0.4, wallLength - 2 * Math.abs(window.offset) - 0.12);
+  const top = window.bottom + window.height;
+  const maxHeight = Math.max(0.3, top - 0.12);
+  const type = ["classic", "roman", "roller"].includes(curtain?.type) ? curtain.type : "classic";
+  const color = /^#[0-9a-f]{6}$/i.test(curtain?.color || "") ? curtain.color : "#c8a9b5";
+  return {
+    enabled: Boolean(curtain?.enabled),
+    type,
+    color,
+    width: clampNumber(curtain?.width, 0.4, maxWidth, Math.min(maxWidth, window.width + 0.4)),
+    height: clampNumber(curtain?.height, 0.3, Math.min(roomHeight, maxHeight), Math.min(maxHeight, window.height + 0.25)),
+  };
 }
 
 function colorShade(color, amount) {
@@ -248,6 +269,7 @@ function addWall(side) {
   const length = horizontal ? state.width : state.depth;
   const position = side === "back" ? [0, 0, -state.depth / 2 + 0.035] : side === "front" ? [0, 0, state.depth / 2 - 0.035] : side === "left" ? [-state.width / 2 + 0.035, 0, 0] : [state.width / 2 - 0.035, 0, 0];
   const rotation = side === "front" ? Math.PI : side === "left" ? Math.PI / 2 : side === "right" ? -Math.PI / 2 : 0;
+  const wallColor = state.wallColors[side] || state.wallColor;
   const wall = new THREE.Group();
   wall.position.set(...position);
   wall.rotation.y = rotation;
@@ -271,10 +293,10 @@ function addWall(side) {
     hole.closePath();
     shape.holes.push(hole);
   }
-  const wallMesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), surfaceMaterial(state.wallColor, state.surfaceTextures.walls, 1 / 2.7, 1 / 2.5, { side: THREE.DoubleSide, roughness: 0.95 }));
+  const wallMesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), surfaceMaterial(wallColor, state.surfaceTextures.walls, 1 / 2.7, 1 / 2.5, { side: THREE.DoubleSide, roughness: 0.95 }));
   wallMesh.receiveShadow = true;
   wall.add(wallMesh);
-  addBox(wall, [0, 0.065, 0.018], [length, 0.12, 0.045], colorShade(state.wallColor, 0.83), { castShadow: false });
+  addBox(wall, [0, 0.065, 0.018], [length, 0.12, 0.045], colorShade(wallColor, 0.83), { castShadow: false });
   for (const window of windows) {
     const openingWidth = window.width;
     const center = window.offset;
@@ -288,8 +310,79 @@ function addWall(side) {
     addBox(wall, [center, bottom + openingHeight + 0.025, 0.045], [openingWidth + 0.06, 0.07, 0.09], frame, { castShadow: false });
     for (const dx of [-openingWidth / 2, openingWidth / 2]) addBox(wall, [center + dx, bottom + openingHeight / 2, 0.045], [0.07, openingHeight, 0.09], frame, { castShadow: false });
     addBox(wall, [center, bottom + openingHeight / 2, 0.052], [openingWidth - 0.05, 0.045, 0.1], frame, { castShadow: false });
+    addCurtains(wall, window, length);
   }
   roomRoot.add(wall);
+}
+
+function addCurtainPanel(parent, xStart, xEnd, yTop, yBottom, z, color, folds = 0) {
+  const columns = 32;
+  const rows = 8;
+  const positions = [];
+  const uvs = [];
+  const indices = [];
+  for (let row = 0; row <= rows; row += 1) {
+    const vertical = row / rows;
+    for (let column = 0; column <= columns; column += 1) {
+      const horizontal = column / columns;
+      const fold = folds ? Math.cos(horizontal * Math.PI * 2 * folds) * 0.025 : 0;
+      positions.push(xStart + (xEnd - xStart) * horizontal, yTop + (yBottom - yTop) * vertical, z + 0.04 + fold);
+      uvs.push(horizontal, 1 - vertical);
+    }
+  }
+  for (let row = 0; row < rows; row += 1) {
+    for (let column = 0; column < columns; column += 1) {
+      const a = row * (columns + 1) + column;
+      const b = a + columns + 1;
+      indices.push(a, b, a + 1, a + 1, b, b + 1);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  const panel = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color, roughness: 0.96, side: THREE.DoubleSide }));
+  panel.castShadow = true;
+  panel.receiveShadow = true;
+  parent.add(panel);
+}
+
+function addCurtains(parent, window, wallLength) {
+  if (!window.curtain?.enabled) return;
+  const curtain = normalizeCurtain(window.curtain, window, wallLength, state.height);
+  const center = window.offset;
+  const left = center - curtain.width / 2;
+  const right = center + curtain.width / 2;
+  const yTop = window.bottom + window.height + 0.06;
+  const yBottom = Math.max(0.12, yTop - curtain.height);
+  const rodY = yTop + 0.055;
+  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, curtain.width + 0.12, 16), material("#8e7d72", { roughness: 0.48, metalness: 0.22 }));
+  rod.rotation.z = Math.PI / 2;
+  rod.position.set(center, rodY, 0.13);
+  rod.castShadow = true;
+  parent.add(rod);
+
+  if (curtain.type === "classic") {
+    const gap = Math.min(window.width * 0.62, curtain.width * 0.5);
+    addCurtainPanel(parent, left, center - gap / 2, yTop, yBottom, 0.13, curtain.color, 4);
+    addCurtainPanel(parent, center + gap / 2, right, yTop, yBottom, 0.13, curtain.color, 4);
+    return;
+  }
+
+  addCurtainPanel(parent, left, right, yTop, yBottom, 0.13, curtain.color);
+  if (curtain.type === "roman") {
+    const stripeCount = Math.max(2, Math.floor(curtain.height / 0.28));
+    for (let stripe = 1; stripe < stripeCount; stripe += 1) {
+      const y = yTop + (yBottom - yTop) * stripe / stripeCount;
+      addBox(parent, [center, y, 0.18], [curtain.width, 0.018, 0.025], colorShade(curtain.color, 0.83), { castShadow: false, receiveShadow: false });
+    }
+  } else {
+    const roller = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, curtain.width + 0.08, 16), material("#d4c9bd", { roughness: 0.65 }));
+    roller.rotation.z = Math.PI / 2;
+    roller.position.set(center, rodY - 0.025, 0.17);
+    parent.add(roller);
+  }
 }
 
 function furnitureScale() {
@@ -665,7 +758,8 @@ function renderApartmentPlan() {
     const walls = settings.walls || [];
     const lines = walls.map((side) => {
       const start = side === "back" ? [x, y, x + width, y] : side === "front" ? [x, y + depth, x + width, y + depth] : side === "left" ? [x, y, x, y + depth] : [x + width, y, x + width, y + depth];
-      const normal = `<line class="wall-line" x1="${start[0]}" y1="${start[1]}" x2="${start[2]}" y2="${start[3]}" />`;
+      const wallColor = settings.wallColors?.[side] || settings.wallColor || defaults.wallColor;
+      const normal = `<line class="wall-line" style="stroke:${wallColor}" x1="${start[0]}" y1="${start[1]}" x2="${start[2]}" y2="${start[3]}" />`;
       const alongX = side === "back" || side === "front";
       const markers = roomWindows.filter((window) => window.wall === side).map((source) => {
         const window = fitWindowToWall(source, alongX ? settings.width : settings.depth, settings.height);
@@ -713,6 +807,9 @@ function syncWallControls() {
   if (activeWindow) document.querySelector("#wall-side").value = activeWindow.wall;
   const side = document.querySelector("#wall-side").value;
   const hasWall = state.walls.includes(side);
+  const wallColor = state.wallColors[side] || state.wallColor;
+  document.querySelector("#selected-wall-color").value = wallColor;
+  document.querySelector("#selected-wall-hex").textContent = wallColor.toUpperCase();
   document.querySelector("#toggle-wall").textContent = hasWall ? "− Убрать стену" : "＋ Добавить стену";
   document.querySelector("#wall-status").textContent = `${state.walls.length} стен · выбрана: ${wallNames[side]}`;
   const windows = state.windows.filter((window) => window.wall === side);
@@ -734,6 +831,16 @@ function syncWallControls() {
   document.querySelector("#window-offset").max = length / 2 - fitted.width / 2 - 0.08;
   document.querySelector("#window-bottom").value = fitted.bottom;
   document.querySelector("#window-bottom").max = Math.max(0.25, state.height - fitted.height - 0.2);
+  const curtain = normalizeCurtain(window.curtain, fitted, length, state.height);
+  document.querySelector("#curtain-enabled").checked = curtain.enabled;
+  document.querySelector("#curtain-options").hidden = !curtain.enabled;
+  document.querySelector("#curtain-type").value = curtain.type;
+  document.querySelector("#curtain-color").value = curtain.color;
+  document.querySelector("#curtain-hex").textContent = curtain.color.toUpperCase();
+  document.querySelector("#curtain-width").value = curtain.width;
+  document.querySelector("#curtain-width").max = Math.max(0.4, length - 2 * Math.abs(fitted.offset) - 0.12);
+  document.querySelector("#curtain-height").value = curtain.height;
+  document.querySelector("#curtain-height").max = Math.max(0.3, Math.min(state.height, fitted.bottom + fitted.height - 0.12));
 }
 
 function updateSurfaceTextureStatus() {
@@ -949,6 +1056,7 @@ for (const [inputId, stateKey, labelId] of [
 ]) {
   document.getElementById(inputId).addEventListener("input", (event) => {
     state[stateKey] = event.currentTarget.value;
+    if (stateKey === "wallColor") state.wallColors = {};
     document.getElementById(labelId).textContent = state[stateKey].toUpperCase();
     renderRoom();
   });
@@ -1015,6 +1123,12 @@ document.querySelector("#wall-side").addEventListener("change", (event) => {
   activeWindowId = state.windows.find((window) => window.wall === event.currentTarget.value)?.id || null;
   syncWallControls();
 });
+document.querySelector("#selected-wall-color").addEventListener("input", (event) => {
+  const side = document.querySelector("#wall-side").value;
+  state.wallColors[side] = event.currentTarget.value;
+  document.querySelector("#selected-wall-hex").textContent = event.currentTarget.value.toUpperCase();
+  renderRoom();
+});
 document.querySelector("#toggle-wall").addEventListener("click", () => {
   const side = document.querySelector("#wall-side").value;
   if (state.walls.includes(side)) {
@@ -1036,6 +1150,7 @@ document.querySelector("#add-window").addEventListener("click", () => {
   }
   const offset = sameWallCount === 0 ? 0 : (sameWallCount === 1 ? -1 : 1) * Math.min(0.65, length / 4);
   const window = fitWindowToWall({ id: `window-${Date.now()}`, wall: side, offset, width: Math.min(1.2, length - 0.4), height: Math.min(1.05, state.height - 1.15), bottom: 0.9 }, length, state.height);
+  window.curtain = normalizeCurtain({}, window, length, state.height);
   state.windows.push(window);
   activeWindowId = window.id;
   renderRoom();
@@ -1070,11 +1185,33 @@ function updateSelectedWindow(field, rawValue) {
   if (field === "offset") fitted.offset = value;
   if (field === "bottom") fitted.bottom = value;
   Object.assign(window, fitWindowToWall(fitted, length, state.height));
+  window.curtain = normalizeCurtain(window.curtain, window, length, state.height);
   renderRoom();
 }
 
 for (const field of ["width", "height", "offset", "bottom"]) {
   document.querySelector(`#window-${field}`).addEventListener("change", (event) => updateSelectedWindow(field, event.currentTarget.value));
+}
+
+function updateSelectedCurtain(field, value) {
+  const window = state.windows.find((item) => item.id === activeWindowId);
+  if (!window) return;
+  const length = window.wall === "back" || window.wall === "front" ? state.width : state.depth;
+  const fitted = fitWindowToWall(window, length, state.height);
+  const curtain = normalizeCurtain(window.curtain, fitted, length, state.height);
+  if (field === "enabled") curtain.enabled = Boolean(value);
+  if (field === "type" && ["classic", "roman", "roller"].includes(value)) curtain.type = value;
+  if (field === "color" && /^#[0-9a-f]{6}$/i.test(value)) curtain.color = value;
+  if (field === "width" || field === "height") curtain[field] = Number(value);
+  window.curtain = normalizeCurtain(curtain, fitted, length, state.height);
+  renderRoom();
+}
+
+document.querySelector("#curtain-enabled").addEventListener("change", (event) => updateSelectedCurtain("enabled", event.currentTarget.checked));
+document.querySelector("#curtain-type").addEventListener("change", (event) => updateSelectedCurtain("type", event.currentTarget.value));
+document.querySelector("#curtain-color").addEventListener("input", (event) => updateSelectedCurtain("color", event.currentTarget.value));
+for (const field of ["width", "height"]) {
+  document.querySelector(`#curtain-${field}`).addEventListener("change", (event) => updateSelectedCurtain(field, event.currentTarget.value));
 }
 
 document.querySelector("#room-name").addEventListener("input", (event) => {

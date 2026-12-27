@@ -246,6 +246,19 @@ h1 { font: 700 24px/1.23 Manrope, sans-serif; letter-spacing: -.8px; }
 .workspace-footer.apartment-view .legend { display: none; }
 .scene-wrap.apartment-mode .scene-glow, .scene-wrap.apartment-mode .scene-hint, .scene-wrap.apartment-mode .dimension-tag, .scene-wrap.apartment-mode .scene-corner-label { display: none; }
 
+.selected-wall-color { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; margin-top: 9px; padding: 6px 9px; border: 1px solid #e8e1ef; border-radius: 9px; background: linear-gradient(120deg, #fff, #fbf8ff); color: #514d63; font-size: 12px; }
+.wall-color-tip { margin-top: 5px; }
+.curtain-controls { border-top: 1px solid #e4eff0; margin-top: 12px; padding-top: 10px; }
+.curtain-toggle { margin: 0 0 10px; }
+#curtain-options .select-field { margin-bottom: 8px; }
+.curtain-color { margin-top: 0; }
+.curtain-size-grid { margin-top: 8px; }
+.curtain-controls .inline-tip { margin-bottom: 0; }
+@media (max-width: 760px) {
+  .selected-wall-color { font-size: 13px; }
+  .curtain-controls { margin-top: 14px; padding-top: 12px; }
+}
+
 @media (max-width: 1050px) {
   .view-switch button { padding: 0 7px; font-size: 8px; }
   .toolbar-actions { gap: 5px; }
