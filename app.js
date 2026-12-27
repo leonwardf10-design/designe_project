@@ -87,6 +87,9 @@ function normalizeState(candidate) {
   next.depth = clampNumber(next.depth, 2, 10, defaults.depth);
   next.height = clampNumber(next.height, 2, 5, defaults.height);
   next.furniture = Array.isArray(next.furniture) ? [...new Set(next.furniture.filter((item) => furnitureItems.includes(item)))] : [...defaults.furniture];
+  const hasSavedPositions = typeof candidate.positions === "object" && candidate.positions !== null && !Array.isArray(candidate.positions);
+  const isPreviousLivingDefault = !hasSavedPositions && candidate.preset === "living" && ["sofa", "table", "plant", "lamp"].every((item) => next.furniture.includes(item)) && next.furniture.length === 4;
+  if (isPreviousLivingDefault) next.furniture.push("armchair", "rug", "tv");
   next.positions = typeof next.positions === "object" && next.positions !== null && !Array.isArray(next.positions) ? next.positions : {};
   for (const item of furnitureItems) {
     const position = next.positions[item];
