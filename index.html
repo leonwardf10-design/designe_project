@@ -71,19 +71,29 @@
         </section>
 
         <section class="step-section furniture-section">
-          <div class="step-title"><span class="step-number">4</span><div><h2>Мебель и свет</h2><p>Отметьте то, что хотите добавить</p></div></div>
-          <div class="furniture-grid">
-            <button type="button" class="furniture-card selected" data-item="sofa" aria-pressed="true"><span class="furniture-emoji">🛋️</span><span>Диван</span><i></i></button>
-            <button type="button" class="furniture-card selected" data-item="table" aria-pressed="true"><span class="furniture-emoji">🪑</span><span>Столик</span><i></i></button>
-            <button type="button" class="furniture-card" data-item="bed" aria-pressed="false"><span class="furniture-emoji">🛏️</span><span>Кровать</span><i></i></button>
-            <button type="button" class="furniture-card" data-item="kitchen" aria-pressed="false"><span class="furniture-emoji">🍳</span><span>Кухня</span><i></i></button>
-            <button type="button" class="furniture-card selected" data-item="plant" aria-pressed="true"><span class="furniture-emoji">🪴</span><span>Растение</span><i></i></button>
-            <button type="button" class="furniture-card selected" data-item="lamp" aria-pressed="true"><span class="furniture-emoji">💡</span><span>Свет</span><i></i></button>
+          <div class="step-title"><span class="step-number">4</span><div><h2>Мебель и свет</h2><p>Нажмите, чтобы добавить или убрать</p></div></div>
+          <div class="furniture-grid" role="group" aria-label="Мебель: нажмите для добавления, перетащите в 3D для перемещения">
+            <button type="button" class="furniture-card selected" data-item="sofa" title="Добавить или убрать диван" aria-pressed="true"><span class="furniture-emoji">🛋️</span><span>Диван</span><i></i></button>
+            <button type="button" class="furniture-card selected" data-item="table" title="Добавить или убрать столик" aria-pressed="true"><span class="furniture-emoji">🪑</span><span>Столик</span><i></i></button>
+            <button type="button" class="furniture-card" data-item="bed" title="Добавить или убрать кровать" aria-pressed="false"><span class="furniture-emoji">🛏️</span><span>Кровать</span><i></i></button>
+            <button type="button" class="furniture-card" data-item="kitchen" title="Добавить или убрать кухню" aria-pressed="false"><span class="furniture-emoji">🍳</span><span>Кухня</span><i></i></button>
+            <button type="button" class="furniture-card selected" data-item="plant" title="Добавить или убрать растение" aria-pressed="true"><span class="furniture-emoji">🪴</span><span>Растение</span><i></i></button>
+            <button type="button" class="furniture-card selected" data-item="lamp" title="Добавить или убрать светильник" aria-pressed="true"><span class="furniture-emoji">💡</span><span>Свет</span><i></i></button>
+            <button type="button" class="furniture-card selected" data-item="armchair" title="Добавить или убрать кресло" aria-pressed="true"><span class="furniture-emoji">🪑</span><span>Кресло</span><i></i></button>
+            <button type="button" class="furniture-card" data-item="chair" title="Добавить или убрать стул" aria-pressed="false"><span class="furniture-emoji">🪑</span><span>Стул</span><i></i></button>
+            <button type="button" class="furniture-card" data-item="desk" title="Добавить или убрать письменный стол" aria-pressed="false"><span class="furniture-emoji">🖥️</span><span>Рабочий стол</span><i></i></button>
+            <button type="button" class="furniture-card" data-item="bookshelf" title="Добавить или убрать стеллаж" aria-pressed="false"><span class="furniture-emoji">📚</span><span>Стеллаж</span><i></i></button>
+            <button type="button" class="furniture-card" data-item="wardrobe" title="Добавить или убрать шкаф" aria-pressed="false"><span class="furniture-emoji">🚪</span><span>Шкаф</span><i></i></button>
+            <button type="button" class="furniture-card" data-item="dresser" title="Добавить или убрать комод" aria-pressed="false"><span class="furniture-emoji">🗄️</span><span>Комод</span><i></i></button>
+            <button type="button" class="furniture-card" data-item="nightstand" title="Добавить или убрать тумбу" aria-pressed="false"><span class="furniture-emoji">🗃️</span><span>Тумба</span><i></i></button>
+            <button type="button" class="furniture-card selected" data-item="rug" title="Добавить или убрать ковёр" aria-pressed="true"><span class="furniture-emoji">🟫</span><span>Ковёр</span><i></i></button>
+            <button type="button" class="furniture-card selected" data-item="tv" title="Добавить или убрать ТВ-тумбу" aria-pressed="true"><span class="furniture-emoji">📺</span><span>ТВ-тумба</span><i></i></button>
           </div>
+          <div class="furniture-count"><span id="selected-count">7 предметов выбрано</span><span class="drag-mini">↗ Перетаскивайте в 3D</span></div>
           <label class="finish-row furniture-color-row"><span class="finish-icon fabric-icon" aria-hidden="true"></span><span class="finish-name">Цвет мебели</span><div class="color-picker"><input type="color" id="furniture-color" value="#a47e6b" aria-label="Цвет мебели" /><span id="furniture-hex">#A47E6B</span></div></label>
         </section>
 
-        <div class="sidebar-bottom-tip"><span class="tip-sparkle">✦</span><div><strong>Подсказка</strong><p>Зажмите мышь и двигайте, чтобы повернуть комнату. Колёсико приближает и отдаляет.</p></div></div>
+        <div class="sidebar-bottom-tip"><span class="tip-sparkle">✦</span><div><strong>Как двигать мебель</strong><p>Перетащите предмет прямо в 3D. Потяните за пустое место, чтобы повернуть комнату. Колёсико меняет масштаб.</p></div></div>
         <div class="sidebar-footer">Все изменения сохраняются в браузере</div>
       </aside>
 
@@ -98,7 +108,7 @@
         <div class="scene-wrap" id="scene-wrap">
           <div class="scene-glow"></div>
           <div id="scene" class="scene" aria-label="Интерактивная 3D-модель комнаты"></div>
-          <div class="scene-hint"><span class="mouse-icon"><i></i></span><span>Перетаскивайте, чтобы вращать</span><span class="hint-divider">·</span><span>Колёсико — масштаб</span></div>
+        <div class="scene-hint"><span class="mouse-icon"><i></i></span><span>Мебель — перетаскивать</span><span class="hint-divider">·</span><span>Пустое место — вращать</span><span class="hint-divider">·</span><span>Колёсико — масштаб</span></div>
           <div class="dimension-tag dimension-width"><span id="tag-width">4,2 м</span></div>
           <div class="dimension-tag dimension-depth"><span id="tag-depth">5,2 м</span></div>
           <div class="scene-corner-label"><span class="corner-line"></span>ВИД 3D</div>

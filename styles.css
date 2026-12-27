@@ -90,13 +90,17 @@ h1 { font: 700 24px/1.23 Manrope, sans-serif; letter-spacing: -.8px; }
 .checkbox-row input:focus-visible + .custom-check { outline: 3px solid #bd765833; }
 .hint-dot { display: grid; place-items: center; border: 1px solid #c6c5bf; color: #9c9b95; width: 13px; height: 13px; border-radius: 50%; font-size: 8px; }
 .furniture-section { padding-bottom: 18px; }
-.furniture-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
-.furniture-card { height: 57px; border: 1px solid #eae8e3; background: #fff; border-radius: 7px; cursor: pointer; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2px; color: #7b7c75; font-size: 9px; position: relative; transition: .18s ease; }
-.furniture-card:hover { background: #fffdfa; border-color: #d3b3a5; }
-.furniture-card.selected { background: #fbf7f4; border-color: #dab7a5; color: #805c4d; }
+.furniture-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+.furniture-card { min-width: 0; height: 61px; border: 1px solid #eae8e3; background: #fff; border-radius: 8px; cursor: pointer; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 3px; padding: 5px 2px; color: #7b7c75; font-size: 9px; line-height: 1.15; position: relative; transition: .18s ease; }
+.furniture-card:hover { background: #fffdfa; border-color: #d3b3a5; transform: translateY(-2px); box-shadow: 0 5px 12px #50453d0c; }
+.furniture-card:focus-visible { outline: 3px solid #bd765833; outline-offset: 1px; }
+.furniture-card.selected { background: linear-gradient(145deg, #fffdfa, #fbf3ee); border-color: #d5aa95; color: #805c4d; box-shadow: inset 0 0 0 1px #bd76580c; }
 .furniture-card i { position: absolute; right: 5px; top: 5px; width: 7px; height: 7px; border-radius: 50%; border: 1px solid #d3d1ca; }
 .furniture-card.selected i { border-color: #bd7658; background: #bd7658; box-shadow: inset 0 0 0 1px #fff; }
-.furniture-emoji { font-size: 16px; line-height: 1.2; }
+.furniture-emoji { font-size: 17px; line-height: 1.1; filter: saturate(.82); }
+.furniture-count { min-height: 25px; padding: 8px 1px 0; display: flex; justify-content: space-between; align-items: center; gap: 8px; color: #9c9b95; font-size: 9px; }
+.furniture-count #selected-count { color: #777972; font-weight: 600; }
+.drag-mini { color: #bd7658; }
 .furniture-color-row { margin-top: 11px; padding-top: 5px; }
 .sidebar-bottom-tip { display: flex; gap: 9px; padding: 12px 11px; border: 1px solid #efe8e1; border-radius: 8px; background: #fffcf8; }
 .tip-sparkle { color: #c18367; font-size: 16px; margin-top: 0; }
@@ -114,7 +118,8 @@ h1 { font: 700 24px/1.23 Manrope, sans-serif; letter-spacing: -.8px; }
 .tool-button:hover { border-color: #d7b6a5; color: #8d5f4c; }
 .scene-wrap { flex: 1; min-height: 360px; position: relative; overflow: hidden; background: radial-gradient(ellipse at 50% 44%, #f7f5f0 0%, #efede8 66%, #ebe9e3 100%); }
 .scene { position: absolute; inset: 0; z-index: 1; }
-.scene canvas { display: block; width: 100%; height: 100%; outline: 0; }
+.scene canvas { display: block; width: 100%; height: 100%; outline: 0; cursor: grab; touch-action: none; }
+.scene canvas.is-dragging { cursor: grabbing !important; }
 .scene-glow { width: 68%; height: 44%; border-radius: 50%; position: absolute; left: 15%; top: 23%; background: #fff7eb; filter: blur(80px); opacity: .56; pointer-events: none; }
 .scene-hint { position: absolute; z-index: 2; bottom: 20px; left: 50%; transform: translateX(-50%); height: 34px; white-space: nowrap; border: 1px solid #ffffffb3; border-radius: 20px; padding: 0 13px; display: flex; align-items: center; gap: 8px; color: #767770; background: #ffffffc9; box-shadow: 0 4px 15px #38352f0b; font-size: 9px; backdrop-filter: blur(8px); pointer-events: none; }
 .mouse-icon { width: 13px; height: 18px; border: 1.3px solid #94948c; border-radius: 7px; display: inline-block; position: relative; }
@@ -173,5 +178,6 @@ h1 { font: 700 24px/1.23 Manrope, sans-serif; letter-spacing: -.8px; }
   .tool-button { font-size: 0; width: 34px; justify-content: center; }
   .tool-button svg { width: 17px; }
   .legend { display: none; }
-  .scene-hint { gap: 6px; padding: 0 9px; }
+  .furniture-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .scene-hint { gap: 5px; padding: 0 8px; font-size: 7px; }
 }
