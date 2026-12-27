@@ -415,13 +415,13 @@ function addRug() {
 function addTv() {
   const parent = createFurnitureGroup("tv");
   const s = furnitureScale();
-  const x = state.width / 2 - 0.48 * s;
-  const z = -0.12 * s;
-  addBox(parent, [x, 0.34 * s, z], [0.46 * s, 0.56 * s, 1.7 * s], "#a88e75");
-  addBox(parent, [x + 0.26 * s, 0.37 * s, z], [0.04 * s, 0.38 * s, 1.58 * s], "#cbb79f", { castShadow: false });
-  addBox(parent, [x - 0.035 * s, 1.15 * s, z], [0.11 * s, 0.95 * s, 1.42 * s], "#31393a");
-  addBox(parent, [x - 0.097 * s, 1.15 * s, z], [0.018 * s, 0.82 * s, 1.28 * s], "#778d92", { castShadow: false, material: { metalness: 0.18, roughness: 0.3 } });
-  addBox(parent, [x - 0.08 * s, 0.65 * s, z], [0.12 * s, 0.08 * s, 0.48 * s], "#31393a");
+  const x = state.width / 2 - 0.82 * s;
+  const z = -state.depth / 2 + 0.32 * s;
+  addBox(parent, [x, 0.34 * s, z], [1.34 * s, 0.56 * s, 0.42 * s], "#a88e75");
+  addBox(parent, [x, 0.37 * s, z + 0.23 * s], [1.24 * s, 0.38 * s, 0.035 * s], "#cbb79f", { castShadow: false });
+  addBox(parent, [x, 1.08 * s, z + 0.02 * s], [1.18 * s, 0.78 * s, 0.1 * s], "#31393a");
+  addBox(parent, [x, 1.08 * s, z + 0.078 * s], [1.06 * s, 0.66 * s, 0.014 * s], "#60777c", { castShadow: false, material: { metalness: 0.18, roughness: 0.3 } });
+  addBox(parent, [x, 0.65 * s, z + 0.12 * s], [0.42 * s, 0.08 * s, 0.25 * s], "#31393a");
 }
 
 function renderRoom() {
