@@ -12,6 +12,7 @@ const defaults = {
   floorColor: "#b9906e",
   furnitureColor: "#a47e6b",
   showCeiling: true,
+  ceilingMode: "transparent",
   furniture: ["sofa", "table", "plant", "lamp", "armchair", "rug", "tv"],
   positions: {},
   rotations: {},
@@ -33,7 +34,7 @@ const furnitureItems = ["sofa", "bed", "table", "kitchen", "plant", "lamp", "arm
 const furnitureNames = { sofa: "Диван", bed: "Кровать", table: "Столик", kitchen: "Кухня", plant: "Растение", lamp: "Светильник", armchair: "Кресло", chair: "Стул", desk: "Рабочий стол", bookshelf: "Стеллаж", wardrobe: "Шкаф", dresser: "Комод", nightstand: "Тумба", rug: "Ковёр", tv: "ТВ-тумба" };
 const wallNames = { back: "Дальняя стена", front: "Ближняя стена", left: "Левая стена", right: "Правая стена" };
 const validWalls = Object.keys(wallNames);
-const roomSettingKeys = ["width", "depth", "height", "wallColor", "wallColors", "ceilingColor", "floorColor", "furnitureColor", "showCeiling", "furniture", "positions", "rotations", "itemColors", "itemTextures", "walls", "windows", "surfaceTextures", "preset"];
+const roomSettingKeys = ["width", "depth", "height", "wallColor", "wallColors", "ceilingColor", "floorColor", "furnitureColor", "showCeiling", "ceilingMode", "furniture", "positions", "rotations", "itemColors", "itemTextures", "walls", "windows", "surfaceTextures", "preset"];
 
 let state = readSavedState();
 const sceneHost = document.querySelector("#scene");
@@ -154,6 +155,7 @@ function normalizeRoomSettings(candidate = {}) {
   } : { walls: "", floor: "", ceiling: "" };
   next.preset = ["living", "bedroom", "kitchen"].includes(next.preset) ? next.preset : "living";
   next.showCeiling = Boolean(next.showCeiling);
+  next.ceilingMode = next.ceilingMode === "opaque" ? "opaque" : "transparent";
   for (const key of ["wallColor", "ceilingColor", "floorColor", "furnitureColor"]) {
     if (!/^#[0-9a-f]{6}$/i.test(next[key])) next[key] = defaults[key];
   }
@@ -258,7 +260,8 @@ function addRoom() {
   }
 
   if (state.showCeiling) {
-    const ceilingMaterial = surfaceMaterial(state.ceilingColor, state.surfaceTextures.ceiling, width / 2.4, depth / 2.4, { transparent: true, opacity: state.surfaceTextures.ceiling ? 0.68 : 0.28, side: THREE.DoubleSide, depthWrite: false, roughness: 1 });
+    const ceilingTransparent = state.ceilingMode !== "opaque";
+    const ceilingMaterial = surfaceMaterial(state.ceilingColor, state.surfaceTextures.ceiling, width / 2.4, depth / 2.4, { transparent: ceilingTransparent, opacity: ceilingTransparent ? 0.68 : 1, side: THREE.DoubleSide, depthWrite: !ceilingTransparent, roughness: 1 });
     const ceiling = new THREE.Mesh(new THREE.BoxGeometry(width, 0.06, depth), ceilingMaterial);
     ceiling.position.y = height + 0.015;
     ceiling.renderOrder = 2;
@@ -1017,6 +1020,7 @@ function syncControls() {
   document.querySelector("#selected-furniture-hex").textContent = activeColor.toUpperCase();
   syncFurniturePhotoControls();
   document.querySelector("#show-ceiling").checked = state.showCeiling;
+  syncCeilingControls();
   for (const [id, key] of [["wall-hex", "wallColor"], ["ceiling-hex", "ceilingColor"], ["floor-hex", "floorColor"], ["furniture-hex", "furnitureColor"]]) {
     document.getElementById(id).textContent = state[key].toUpperCase();
   }
@@ -1027,6 +1031,11 @@ function syncControls() {
     button.classList.toggle("active-item", button.dataset.item === state.activeFurniture);
     button.setAttribute("aria-pressed", String(selected));
   });
+}
+
+function syncCeilingControls() {
+  document.querySelector("#ceiling-mode-control").hidden = !state.showCeiling;
+  document.querySelector("#ceiling-mode").value = state.ceilingMode;
 }
 
 function scheduleSave() {
@@ -1234,6 +1243,12 @@ for (const [inputId, stateKey, labelId] of [
 
 document.querySelector("#show-ceiling").addEventListener("change", (event) => {
   state.showCeiling = event.currentTarget.checked;
+  syncCeilingControls();
+  renderRoom();
+});
+
+document.querySelector("#ceiling-mode").addEventListener("change", (event) => {
+  state.ceilingMode = event.currentTarget.value === "opaque" ? "opaque" : "transparent";
   renderRoom();
 });
 

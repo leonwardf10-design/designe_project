@@ -108,7 +108,11 @@
             <label class="finish-row"><span class="finish-icon ceiling-icon" aria-hidden="true"></span><span class="finish-name">Потолок</span><div class="color-picker"><input type="color" id="ceiling-color" value="#f7f5f0" aria-label="Цвет потолка" /><span id="ceiling-hex">#F7F5F0</span></div></label>
             <label class="finish-row"><span class="finish-icon floor-icon" aria-hidden="true"></span><span class="finish-name">Пол</span><div class="color-picker"><input type="color" id="floor-color" value="#b9906e" aria-label="Цвет пола" /><span id="floor-hex">#B9906E</span></div></label>
           </div>
-          <label class="checkbox-row"><input type="checkbox" id="show-ceiling" checked /><span class="custom-check"></span><span>Показывать потолок</span><span class="hint-dot" title="Потолок слегка прозрачный, чтобы было видно интерьер">?</span></label>
+          <label class="checkbox-row"><input type="checkbox" id="show-ceiling" checked /><span class="custom-check"></span><span>Показывать потолок</span><span class="hint-dot" title="Настройте видимость потолка ниже">?</span></label>
+          <div class="ceiling-mode-control" id="ceiling-mode-control">
+            <label class="select-field">Вид потолка<select id="ceiling-mode"><option value="transparent">Слегка прозрачный</option><option value="opaque">Полностью видимый (непрозрачный)</option></select></label>
+            <p class="inline-tip">Прозрачный режим помогает видеть мебель сквозь потолок.</p>
+          </div>
           <div class="texture-editor">
             <label class="select-field">Куда нанести изображение<select id="texture-surface"><option value="walls">На стены</option><option value="floor">На пол</option><option value="ceiling">На потолок</option></select></label>
             <input id="texture-file" type="file" accept="image/*" hidden />
