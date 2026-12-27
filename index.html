@@ -144,12 +144,17 @@
           <div class="object-editor">
             <label class="select-field">Выбранный предмет<select id="active-furniture"></select></label>
             <label class="finish-row selected-color-row"><span class="finish-icon fabric-icon" aria-hidden="true"></span><span class="finish-name">Цвет предмета</span><div class="color-picker"><input type="color" id="selected-furniture-color" value="#a47e6b" aria-label="Цвет выбранного предмета" /><span id="selected-furniture-hex">#A47E6B</span></div></label>
-            <div class="rotation-row"><span>Поворот</span><button type="button" class="rotate-button" id="rotate-left" aria-label="Повернуть влево на 15 градусов">↶</button><input id="rotation-slider" type="range" min="0" max="345" step="15" value="0" aria-label="Поворот выбранного предмета" /><button type="button" class="rotate-button" id="rotate-right" aria-label="Повернуть вправо на 15 градусов">↷</button><strong id="rotation-value">0°</strong></div>
-            <p class="inline-tip">Выберите предмет здесь или нажмите на него в 3D. Угол и цвет сохраняются для каждого предмета.</p>
+            <p class="inline-tip">Выберите предмет здесь или нажмите на него в 3D. Фото и цвет сохраняются для каждого предмета.</p>
+            <div class="furniture-photo-editor">
+              <div class="furniture-photo-heading"><span>Фото на предмет</span><button type="button" class="small-action" id="upload-furniture-photo">Загрузить фото</button></div>
+              <input id="furniture-photo-file" type="file" accept="image/*" hidden />
+              <div class="furniture-photo-preview"><img id="furniture-photo-preview" alt="Предпросмотр фото для мебели" hidden /><span id="furniture-photo-placeholder" aria-hidden="true">▧</span><span id="furniture-photo-status">Фото не загружено</span><button type="button" id="clear-furniture-photo" aria-label="Убрать фото предмета" disabled>×</button></div>
+              <small>У дивана фото ляжет на обивку и подушки.</small>
+            </div>
           </div>
         </details>
 
-        <div class="sidebar-bottom-tip"><span class="tip-sparkle">✦</span><div><strong>Как управлять проектом</strong><p>Перетаскивайте мебель в 3D и крутите её кнопками. На плане квартиры можно перемещать комнаты. Колёсико меняет масштаб 3D.</p></div></div>
+        <div class="sidebar-bottom-tip"><span class="tip-sparkle">✦</span><div><strong>Как управлять проектом</strong><p>Перетаскивайте мебель в 3D и поворачивайте колёсиком над предметом. На плане квартиры можно перемещать комнаты. Прокрутка в пустом месте меняет масштаб 3D.</p></div></div>
         <div class="sidebar-footer">Все изменения сохраняются в браузере</div>
       </aside>
 

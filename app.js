@@ -16,6 +16,7 @@ const defaults = {
   positions: {},
   rotations: {},
   itemColors: {},
+  itemTextures: {},
   walls: ["back", "left"],
   windows: [],
   surfaceTextures: { walls: "", floor: "", ceiling: "" },
@@ -32,7 +33,7 @@ const furnitureItems = ["sofa", "bed", "table", "kitchen", "plant", "lamp", "arm
 const furnitureNames = { sofa: "Диван", bed: "Кровать", table: "Столик", kitchen: "Кухня", plant: "Растение", lamp: "Светильник", armchair: "Кресло", chair: "Стул", desk: "Рабочий стол", bookshelf: "Стеллаж", wardrobe: "Шкаф", dresser: "Комод", nightstand: "Тумба", rug: "Ковёр", tv: "ТВ-тумба" };
 const wallNames = { back: "Дальняя стена", front: "Ближняя стена", left: "Левая стена", right: "Правая стена" };
 const validWalls = Object.keys(wallNames);
-const roomSettingKeys = ["width", "depth", "height", "wallColor", "wallColors", "ceilingColor", "floorColor", "furnitureColor", "showCeiling", "furniture", "positions", "rotations", "itemColors", "walls", "windows", "surfaceTextures", "preset"];
+const roomSettingKeys = ["width", "depth", "height", "wallColor", "wallColors", "ceilingColor", "floorColor", "furnitureColor", "showCeiling", "furniture", "positions", "rotations", "itemColors", "itemTextures", "walls", "windows", "surfaceTextures", "preset"];
 
 let state = readSavedState();
 const sceneHost = document.querySelector("#scene");
@@ -119,6 +120,7 @@ function normalizeRoomSettings(candidate = {}) {
   next.positions = typeof next.positions === "object" && next.positions !== null && !Array.isArray(next.positions) ? next.positions : {};
   next.rotations = typeof next.rotations === "object" && next.rotations !== null && !Array.isArray(next.rotations) ? next.rotations : {};
   next.itemColors = typeof next.itemColors === "object" && next.itemColors !== null && !Array.isArray(next.itemColors) ? next.itemColors : {};
+  next.itemTextures = typeof next.itemTextures === "object" && next.itemTextures !== null && !Array.isArray(next.itemTextures) ? next.itemTextures : {};
   for (const item of furnitureItems) {
     const position = next.positions[item];
     next.positions[item] = {
@@ -127,6 +129,7 @@ function normalizeRoomSettings(candidate = {}) {
     };
     next.rotations[item] = clampNumber(next.rotations[item], 0, 359, 0) % 360;
     if (!/^#[0-9a-f]{6}$/i.test(next.itemColors[item] || "")) delete next.itemColors[item];
+    if (typeof next.itemTextures[item] !== "string" || !next.itemTextures[item].startsWith("data:image/") || next.itemTextures[item].length > 5_000_000) delete next.itemTextures[item];
   }
   next.walls = Array.isArray(next.walls) ? [...new Set(next.walls.filter((side) => validWalls.includes(side)))] : [...defaults.walls];
   next.wallColors = typeof next.wallColors === "object" && next.wallColors !== null && !Array.isArray(next.wallColors) ? Object.fromEntries(validWalls.filter((side) => /^#[0-9a-f]{6}$/i.test(next.wallColors[side] || "")).map((side) => [side, next.wallColors[side]])) : {};
@@ -482,12 +485,12 @@ function addSofa() {
   const fabric = state.furnitureColor;
   const darkFabric = colorShade(fabric, 0.82);
   const wood = "#765e4f";
-  addBox(parent, [x, 0.31 * s, z], [2.05 * s, 0.3 * s, 0.78 * s], fabric);
-  addBox(parent, [x, 0.68 * s, z - 0.3 * s], [2.05 * s, 0.65 * s, 0.18 * s], darkFabric);
-  addBox(parent, [x - 0.94 * s, 0.48 * s, z], [0.18 * s, 0.48 * s, 0.8 * s], fabric);
-  addBox(parent, [x + 0.94 * s, 0.48 * s, z], [0.18 * s, 0.48 * s, 0.8 * s], fabric);
+  markPhotoSurface(addBox(parent, [x, 0.31 * s, z], [2.05 * s, 0.3 * s, 0.78 * s], fabric));
+  markPhotoSurface(addBox(parent, [x, 0.68 * s, z - 0.3 * s], [2.05 * s, 0.65 * s, 0.18 * s], darkFabric));
+  markPhotoSurface(addBox(parent, [x - 0.94 * s, 0.48 * s, z], [0.18 * s, 0.48 * s, 0.8 * s], fabric));
+  markPhotoSurface(addBox(parent, [x + 0.94 * s, 0.48 * s, z], [0.18 * s, 0.48 * s, 0.8 * s], fabric));
   for (let i = 0; i < 3; i += 1) {
-    addBox(parent, [x + (i - 1) * 0.61 * s, 0.48 * s, z + 0.08 * s], [0.59 * s, 0.12 * s, 0.54 * s], colorShade(fabric, i === 1 ? 1.08 : 0.94));
+    markPhotoSurface(addBox(parent, [x + (i - 1) * 0.61 * s, 0.48 * s, z + 0.08 * s], [0.59 * s, 0.12 * s, 0.54 * s], colorShade(fabric, i === 1 ? 1.08 : 0.94)));
   }
   for (const dx of [-0.78, 0.78]) for (const dz of [-0.27, 0.27]) {
     addBox(parent, [x + dx * s, 0.1 * s, z + dz * s], [0.07 * s, 0.2 * s, 0.07 * s], wood);
@@ -500,10 +503,10 @@ function addBed() {
   const x = 0;
   const z = -state.depth / 2 + 1.63 * s;
   const fabric = state.furnitureColor;
-  addBox(parent, [x, 0.27 * s, z], [1.85 * s, 0.38 * s, 2.1 * s], colorShade(fabric, 0.72));
-  addBox(parent, [x, 0.5 * s, z + 0.04 * s], [1.8 * s, 0.2 * s, 2.02 * s], "#f4eee6");
-  addBox(parent, [x, 0.75 * s, z - 1.02 * s], [1.9 * s, 0.8 * s, 0.13 * s], fabric);
-  for (const dx of [-0.47, 0.47]) addBox(parent, [x + dx * s, 0.64 * s, z - 0.68 * s], [0.68 * s, 0.14 * s, 0.38 * s], "#fffaf3");
+  markPhotoSurface(addBox(parent, [x, 0.27 * s, z], [1.85 * s, 0.38 * s, 2.1 * s], colorShade(fabric, 0.72)));
+  markPhotoSurface(addBox(parent, [x, 0.5 * s, z + 0.04 * s], [1.8 * s, 0.2 * s, 2.02 * s], "#f4eee6"));
+  markPhotoSurface(addBox(parent, [x, 0.75 * s, z - 1.02 * s], [1.9 * s, 0.8 * s, 0.13 * s], fabric));
+  for (const dx of [-0.47, 0.47]) markPhotoSurface(addBox(parent, [x + dx * s, 0.64 * s, z - 0.68 * s], [0.68 * s, 0.14 * s, 0.38 * s], "#fffaf3"));
   for (const dx of [-0.8, 0.8]) for (const dz of [-0.9, 0.9]) addBox(parent, [x + dx * s, 0.09 * s, z + dz * s], [0.08 * s, 0.18 * s, 0.08 * s], "#765e4f");
 }
 
@@ -574,10 +577,10 @@ function addArmchair() {
   const x = state.width / 2 - 1.1 * s;
   const z = 0.2 * s;
   const color = state.furnitureColor;
-  addBox(parent, [x, 0.32 * s, z], [0.95 * s, 0.3 * s, 0.88 * s], color);
-  addBox(parent, [x, 0.68 * s, z - 0.32 * s], [0.95 * s, 0.65 * s, 0.18 * s], colorShade(color, 0.82));
-  addBox(parent, [x - 0.43 * s, 0.5 * s, z], [0.16 * s, 0.5 * s, 0.82 * s], color);
-  addBox(parent, [x + 0.43 * s, 0.5 * s, z], [0.16 * s, 0.5 * s, 0.82 * s], color);
+  markPhotoSurface(addBox(parent, [x, 0.32 * s, z], [0.95 * s, 0.3 * s, 0.88 * s], color));
+  markPhotoSurface(addBox(parent, [x, 0.68 * s, z - 0.32 * s], [0.95 * s, 0.65 * s, 0.18 * s], colorShade(color, 0.82)));
+  markPhotoSurface(addBox(parent, [x - 0.43 * s, 0.5 * s, z], [0.16 * s, 0.5 * s, 0.82 * s], color));
+  markPhotoSurface(addBox(parent, [x + 0.43 * s, 0.5 * s, z], [0.16 * s, 0.5 * s, 0.82 * s], color));
   for (const dx of [-0.34, 0.34]) for (const dz of [-0.3, 0.3]) addBox(parent, [x + dx * s, 0.1 * s, z + dz * s], [0.055 * s, 0.2 * s, 0.055 * s], "#785d48");
 }
 
@@ -586,8 +589,8 @@ function addChair() {
   const s = furnitureScale();
   const x = 0;
   const z = state.depth / 2 - 1.05 * s;
-  addBox(parent, [x, 0.47 * s, z], [0.58 * s, 0.14 * s, 0.58 * s], "#c6a980");
-  addBox(parent, [x, 0.85 * s, z - 0.24 * s], [0.58 * s, 0.7 * s, 0.12 * s], "#97775b");
+  markPhotoSurface(addBox(parent, [x, 0.47 * s, z], [0.58 * s, 0.14 * s, 0.58 * s], "#c6a980"));
+  markPhotoSurface(addBox(parent, [x, 0.85 * s, z - 0.24 * s], [0.58 * s, 0.7 * s, 0.12 * s], "#97775b"));
   for (const dx of [-0.22, 0.22]) for (const dz of [-0.2, 0.2]) addBox(parent, [x + dx * s, 0.23 * s, z + dz * s], [0.055 * s, 0.46 * s, 0.055 * s], "#785d48");
 }
 
@@ -685,11 +688,57 @@ function paintFurniture(group, color) {
     if (!object.isMesh || !object.material) return;
     const materials = Array.isArray(object.material) ? object.material : [object.material];
     for (const item of materials) {
-      if (!item.color || item.emissive && item.emissiveIntensity > 0.5) continue;
+      if (!item.color || item.map || item.emissive && item.emissiveIntensity > 0.5) continue;
       item.userData.furnitureBaseColor ||= item.color.clone();
       item.color.copy(item.userData.furnitureBaseColor).lerp(paint, 0.72);
     }
   });
+}
+
+function markPhotoSurface(mesh) {
+  mesh.userData.photoSurface = true;
+  return mesh;
+}
+
+function applyFurniturePhoto(group, image) {
+  if (!group || !image) return;
+  const surfaces = [];
+  group.traverse((object) => {
+    if (object.isMesh && object.userData.photoSurface) surfaces.push(object);
+  });
+  const targets = surfaces.length ? surfaces : [];
+  if (!targets.length) group.traverse((object) => { if (object.isMesh) targets.push(object); });
+
+  const ownerRoot = roomRoot;
+  const generation = (group.userData.photoGeneration || 0) + 1;
+  group.userData.photoGeneration = generation;
+  new THREE.TextureLoader().load(image, (texture) => {
+    if (roomRoot !== ownerRoot || group.parent !== ownerRoot || group.userData.photoGeneration !== generation) {
+      texture.dispose();
+      return;
+    }
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = THREE.ClampToEdgeWrapping;
+    texture.wrapT = THREE.ClampToEdgeWrapping;
+    for (const mesh of targets) {
+      const current = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      const replacement = current.map((source) => {
+        const nextMaterial = source.clone();
+        nextMaterial.color?.set("#ffffff");
+        nextMaterial.map = texture.clone();
+        nextMaterial.map.colorSpace = THREE.SRGBColorSpace;
+        nextMaterial.needsUpdate = true;
+        return nextMaterial;
+      });
+      current.forEach((source) => {
+        source.map?.dispose();
+        source.dispose();
+      });
+      mesh.material = Array.isArray(mesh.material) ? replacement : replacement[0];
+    }
+    texture.dispose();
+    requestSceneRender();
+  }, undefined, () => showToast("Не удалось загрузить фото предмета"));
 }
 
 function installFurniturePivot(group) {
@@ -746,6 +795,7 @@ function renderRoom() {
     if (group?.userData.furnitureId) {
       installFurniturePivot(group);
       if (state.itemColors[item]) paintFurniture(group, state.itemColors[item]);
+      if (state.itemTextures[item]) applyFurniturePhoto(group, state.itemTextures[item]);
       if (!constrainFurnitureGroup(group)) {
         roomRoot.remove(group);
         cleanGroup(group);
@@ -941,6 +991,17 @@ function updateFurnitureCount() {
   document.querySelector("#selected-count").textContent = `${count} ${ending}`;
 }
 
+function syncFurniturePhotoControls() {
+  const image = state.itemTextures?.[state.activeFurniture] || "";
+  const preview = document.querySelector("#furniture-photo-preview");
+  preview.hidden = !image;
+  if (image) preview.src = image;
+  else preview.removeAttribute("src");
+  document.querySelector("#furniture-photo-placeholder").hidden = Boolean(image);
+  document.querySelector("#furniture-photo-status").textContent = image ? "Фото добавлено" : "Фото не загружено";
+  document.querySelector("#clear-furniture-photo").disabled = !image;
+}
+
 function syncControls() {
   document.querySelector("#width").value = state.width;
   document.querySelector("#depth").value = state.depth;
@@ -954,9 +1015,7 @@ function syncControls() {
   const activeColor = state.itemColors[state.activeFurniture] || state.furnitureColor;
   document.querySelector("#selected-furniture-color").value = activeColor;
   document.querySelector("#selected-furniture-hex").textContent = activeColor.toUpperCase();
-  const rotation = state.rotations[state.activeFurniture] || 0;
-  document.querySelector("#rotation-slider").value = rotation;
-  document.querySelector("#rotation-value").textContent = `${rotation}°`;
+  syncFurniturePhotoControls();
   document.querySelector("#show-ceiling").checked = state.showCeiling;
   for (const [id, key] of [["wall-hex", "wallColor"], ["ceiling-hex", "ceilingColor"], ["floor-hex", "floorColor"], ["furniture-hex", "furnitureColor"]]) {
     document.getElementById(id).textContent = state[key].toUpperCase();
@@ -1203,6 +1262,55 @@ document.querySelector("#active-furniture").addEventListener("change", (event) =
   syncControls();
 });
 
+document.querySelector("#upload-furniture-photo").addEventListener("click", () => document.querySelector("#furniture-photo-file").click());
+document.querySelector("#furniture-photo-file").addEventListener("change", async (event) => {
+  const file = event.currentTarget.files?.[0];
+  if (!file) return;
+  if (!file.type.startsWith("image/")) {
+    showToast("Выберите файл изображения");
+    event.currentTarget.value = "";
+    return;
+  }
+  if (file.size > 12 * 1024 * 1024) {
+    showToast("Выберите изображение размером до 12 МБ");
+    event.currentTarget.value = "";
+    return;
+  }
+  const item = state.activeFurniture;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const ratio = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * ratio));
+    canvas.height = Math.max(1, Math.round(bitmap.height * ratio));
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Canvas is unavailable");
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close?.();
+    const image = canvas.toDataURL("image/jpeg", 0.8);
+    state.itemTextures[item] = image;
+    const group = roomRoot.children.find((child) => child.userData.furnitureId === item);
+    if (group) applyFurniturePhoto(group, image);
+    if (state.activeFurniture === item) syncFurniturePhotoControls();
+    scheduleSave();
+    showToast(`Фото применено к предмету «${furnitureNames[item]}»`);
+  } catch {
+    showToast("Не удалось обработать это фото");
+  }
+  event.currentTarget.value = "";
+});
+
+document.querySelector("#clear-furniture-photo").addEventListener("click", () => {
+  const item = state.activeFurniture;
+  if (!state.itemTextures[item]) return;
+  delete state.itemTextures[item];
+  syncFurniturePhotoControls();
+  renderRoom();
+  showToast("Фото предмета убрано");
+});
+
 document.querySelector("#selected-furniture-color").addEventListener("input", (event) => {
   const color = event.currentTarget.value;
   state.itemColors[state.activeFurniture] = color;
@@ -1249,10 +1357,6 @@ function setFurnitureRotation(value) {
   requestSceneRender();
   scheduleSave();
 }
-
-document.querySelector("#rotation-slider").addEventListener("input", (event) => setFurnitureRotation(Number(event.currentTarget.value)));
-document.querySelector("#rotate-left").addEventListener("click", () => setFurnitureRotation((state.rotations[state.activeFurniture] || 0) - 15));
-document.querySelector("#rotate-right").addEventListener("click", () => setFurnitureRotation((state.rotations[state.activeFurniture] || 0) + 15));
 
 document.querySelector("#wall-side").addEventListener("change", (event) => {
   activeWindowId = state.windows.find((window) => window.wall === event.currentTarget.value)?.id || null;
@@ -1395,7 +1499,7 @@ document.querySelector("#add-room").addEventListener("click", () => {
   const copied = roomSettingsFrom();
   const width = Math.min(5, Math.max(2.6, copied.width));
   const depth = Math.min(5, Math.max(2.6, copied.depth));
-  const settings = normalizeRoomSettings({ ...copied, width, depth, furniture: [], positions: {}, rotations: {}, itemColors: {}, walls: ["back", "left"], windows: [], surfaceTextures: { walls: "", floor: "", ceiling: "" }, preset: "living" });
+  const settings = normalizeRoomSettings({ ...copied, width, depth, furniture: [], positions: {}, rotations: {}, itemColors: {}, itemTextures: {}, walls: ["back", "left"], windows: [], surfaceTextures: { walls: "", floor: "", ceiling: "" }, preset: "living" });
   const nextIndex = state.apartmentRooms.length;
   const rowStart = Math.floor(nextIndex / 3) * 3;
   const rowRooms = state.apartmentRooms.slice(rowStart);
