@@ -51,8 +51,16 @@
           <div class="area-note"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3h14v14H3zM3 8h5V3m9 9h-5v5" /></svg><span>Площадь комнаты</span><strong id="area-value">21,8 м²</strong></div>
         </section>
 
+        <section class="step-section apartment-section">
+          <div class="step-title"><span class="step-number">2</span><div><h2>План квартиры</h2><p>Добавьте комнаты и расставьте их на плане</p></div></div>
+          <label class="room-name-field">Название комнаты<input id="room-name" type="text" maxlength="32" value="Комната 1" /></label>
+          <div class="room-list" id="room-list" aria-label="Комнаты квартиры"></div>
+          <button type="button" class="add-room-button" id="add-room">＋ Добавить комнату</button>
+          <p class="inline-tip">Перетаскивайте комнаты на плане квартиры, чтобы менять их положение.</p>
+        </section>
+
         <section class="step-section">
-          <div class="step-title"><span class="step-number">2</span><div><h2>Стиль комнаты</h2><p>Выберите основу для проекта</p></div></div>
+          <div class="step-title"><span class="step-number">3</span><div><h2>Стиль комнаты</h2><p>Выберите основу для проекта</p></div></div>
           <div class="preset-grid" role="group" aria-label="Готовые варианты комнаты">
             <button type="button" class="preset-card active" data-preset="living"><span class="preset-emoji">🛋️</span><span>Гостиная</span></button>
             <button type="button" class="preset-card" data-preset="bedroom"><span class="preset-emoji">🛏️</span><span>Спальня</span></button>
@@ -61,17 +69,32 @@
         </section>
 
         <section class="step-section">
-          <div class="step-title"><span class="step-number">3</span><div><h2>Отделка</h2><p>Нажмите на цвет, чтобы изменить</p></div></div>
+          <div class="step-title"><span class="step-number">4</span><div><h2>Стены и окна</h2><p>Выберите сторону комнаты и добавьте проёмы</p></div></div>
+          <label class="select-field">Сторона комнаты<select id="wall-side"><option value="back">Дальняя стена</option><option value="front">Ближняя стена</option><option value="left">Левая стена</option><option value="right">Правая стена</option></select></label>
+          <div class="wall-actions"><button class="small-action" type="button" id="toggle-wall">＋ Добавить стену</button><button class="small-action" type="button" id="add-window">▱ Добавить окно</button></div>
+          <div class="wall-status" id="wall-status"></div>
+          <div class="window-list" id="window-list"></div>
+        </section>
+
+        <section class="step-section">
+          <div class="step-title"><span class="step-number">5</span><div><h2>Цвет и отделка</h2><p>Настройте цвет стен, пола и потолка</p></div></div>
           <div class="finish-list">
             <label class="finish-row"><span class="finish-icon wall-icon" aria-hidden="true"></span><span class="finish-name">Стены</span><div class="color-picker"><input type="color" id="wall-color" value="#e9e2d7" aria-label="Цвет стен" /><span id="wall-hex">#E9E2D7</span></div></label>
             <label class="finish-row"><span class="finish-icon ceiling-icon" aria-hidden="true"></span><span class="finish-name">Потолок</span><div class="color-picker"><input type="color" id="ceiling-color" value="#f7f5f0" aria-label="Цвет потолка" /><span id="ceiling-hex">#F7F5F0</span></div></label>
             <label class="finish-row"><span class="finish-icon floor-icon" aria-hidden="true"></span><span class="finish-name">Пол</span><div class="color-picker"><input type="color" id="floor-color" value="#b9906e" aria-label="Цвет пола" /><span id="floor-hex">#B9906E</span></div></label>
           </div>
           <label class="checkbox-row"><input type="checkbox" id="show-ceiling" checked /><span class="custom-check"></span><span>Показывать потолок</span><span class="hint-dot" title="Потолок слегка прозрачный, чтобы было видно интерьер">?</span></label>
+          <div class="texture-editor">
+            <label class="select-field">Куда нанести изображение<select id="texture-surface"><option value="walls">На стены</option><option value="floor">На пол</option><option value="ceiling">На потолок</option></select></label>
+            <input id="texture-file" type="file" accept="image/*" hidden />
+            <div class="texture-actions"><button type="button" class="small-action" id="upload-texture">＋ Загрузить фото или рисунок</button><button type="button" class="small-action remove-texture" id="clear-texture">Убрать</button></div>
+            <div class="texture-status" id="texture-status">Выберите изображение с устройства</div>
+            <p class="inline-tip">Изображение станет повторяющейся текстурой выбранной поверхности.</p>
+          </div>
         </section>
 
         <section class="step-section furniture-section">
-          <div class="step-title"><span class="step-number">4</span><div><h2>Мебель и свет</h2><p>Нажмите, чтобы добавить или убрать</p></div></div>
+          <div class="step-title"><span class="step-number">6</span><div><h2>Мебель и свет</h2><p>Нажмите, чтобы добавить или убрать</p></div></div>
           <div class="furniture-grid" role="group" aria-label="Мебель: нажмите для добавления, перетащите в 3D для перемещения">
             <button type="button" class="furniture-card selected" data-item="sofa" title="Добавить или убрать диван" aria-pressed="true"><span class="furniture-emoji">🛋️</span><span>Диван</span><i></i></button>
             <button type="button" class="furniture-card selected" data-item="table" title="Добавить или убрать столик" aria-pressed="true"><span class="furniture-emoji">🪑</span><span>Столик</span><i></i></button>
@@ -91,16 +114,23 @@
           </div>
           <div class="furniture-count"><span id="selected-count">7 предметов выбрано</span><span class="drag-mini">↗ Перетаскивайте в 3D</span></div>
           <label class="finish-row furniture-color-row"><span class="finish-icon fabric-icon" aria-hidden="true"></span><span class="finish-name">Цвет мебели</span><div class="color-picker"><input type="color" id="furniture-color" value="#a47e6b" aria-label="Цвет мебели" /><span id="furniture-hex">#A47E6B</span></div></label>
+          <div class="object-editor">
+            <label class="select-field">Выбранный предмет<select id="active-furniture"></select></label>
+            <label class="finish-row selected-color-row"><span class="finish-icon fabric-icon" aria-hidden="true"></span><span class="finish-name">Цвет предмета</span><div class="color-picker"><input type="color" id="selected-furniture-color" value="#a47e6b" aria-label="Цвет выбранного предмета" /><span id="selected-furniture-hex">#A47E6B</span></div></label>
+            <div class="rotation-row"><span>Поворот</span><button type="button" class="rotate-button" id="rotate-left" aria-label="Повернуть влево на 15 градусов">↶</button><input id="rotation-slider" type="range" min="0" max="345" step="15" value="0" aria-label="Поворот выбранного предмета" /><button type="button" class="rotate-button" id="rotate-right" aria-label="Повернуть вправо на 15 градусов">↷</button><strong id="rotation-value">0°</strong></div>
+            <p class="inline-tip">Выберите предмет здесь или нажмите на него в 3D. Угол и цвет сохраняются для каждого предмета.</p>
+          </div>
         </section>
 
-        <div class="sidebar-bottom-tip"><span class="tip-sparkle">✦</span><div><strong>Как двигать мебель</strong><p>Перетащите предмет прямо в 3D. Потяните за пустое место, чтобы повернуть комнату. Колёсико меняет масштаб.</p></div></div>
+        <div class="sidebar-bottom-tip"><span class="tip-sparkle">✦</span><div><strong>Как управлять проектом</strong><p>Перетаскивайте мебель в 3D и крутите её кнопками. На плане квартиры можно перемещать комнаты. Колёсико меняет масштаб 3D.</p></div></div>
         <div class="sidebar-footer">Все изменения сохраняются в браузере</div>
       </aside>
 
       <section class="workspace" aria-label="3D-предпросмотр проекта">
         <div class="workspace-toolbar">
-          <div class="view-title"><span class="live-dot"></span><div><strong>Предпросмотр</strong><span>3D-модель вашей комнаты</span></div></div>
+          <div class="view-title"><span class="live-dot"></span><div><strong id="view-heading">Предпросмотр</strong><span id="view-caption">3D-модель вашей комнаты</span></div></div>
           <div class="toolbar-actions">
+            <div class="view-switch" role="group" aria-label="Режим просмотра"><button type="button" id="view-room" class="active">3D комнаты</button><button type="button" id="view-apartment">План квартиры</button></div>
             <button class="tool-button" id="reset-camera" type="button" title="Вернуть исходный ракурс"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.3 8a7 7 0 1 1-.2 4M3 3.5V8h4.5" /></svg><span>Сбросить ракурс</span></button>
             <button class="tool-button" id="download-image" type="button" title="Скачать изображение комнаты"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5v10m-3.5-3.5L10 12.5l3.5-3.5M3 14v3h14v-3" /></svg><span>Скачать 3D</span></button>
           </div>
@@ -108,6 +138,7 @@
         <div class="scene-wrap" id="scene-wrap">
           <div class="scene-glow"></div>
           <div id="scene" class="scene" aria-label="Интерактивная 3D-модель комнаты"></div>
+          <div id="apartment-plan" class="apartment-plan" hidden aria-label="План квартиры сверху"></div>
         <div class="scene-hint"><span class="mouse-icon"><i></i></span><span>Мебель — перетаскивать</span><span class="hint-divider">·</span><span>Пустое место — вращать</span><span class="hint-divider">·</span><span>Колёсико — масштаб</span></div>
           <div class="dimension-tag dimension-width"><span id="tag-width">4,2 м</span></div>
           <div class="dimension-tag dimension-depth"><span id="tag-depth">5,2 м</span></div>

@@ -13,6 +13,11 @@ const defaults = {
   showCeiling: true,
   furniture: ["sofa", "table", "plant", "lamp", "armchair", "rug", "tv"],
   positions: {},
+  rotations: {},
+  itemColors: {},
+  walls: ["back", "left"],
+  windows: [],
+  surfaceTextures: { walls: "", floor: "", ceiling: "" },
   preset: "living",
 };
 
@@ -23,6 +28,10 @@ const presetFurniture = {
 };
 
 const furnitureItems = ["sofa", "bed", "table", "kitchen", "plant", "lamp", "armchair", "chair", "desk", "bookshelf", "wardrobe", "dresser", "nightstand", "rug", "tv"];
+const furnitureNames = { sofa: "Диван", bed: "Кровать", table: "Столик", kitchen: "Кухня", plant: "Растение", lamp: "Светильник", armchair: "Кресло", chair: "Стул", desk: "Рабочий стол", bookshelf: "Стеллаж", wardrobe: "Шкаф", dresser: "Комод", nightstand: "Тумба", rug: "Ковёр", tv: "ТВ-тумба" };
+const wallNames = { back: "Дальняя стена", front: "Ближняя стена", left: "Левая стена", right: "Правая стена" };
+const validWalls = Object.keys(wallNames);
+const roomSettingKeys = ["width", "depth", "height", "wallColor", "ceilingColor", "floorColor", "furnitureColor", "showCeiling", "furniture", "positions", "rotations", "itemColors", "walls", "windows", "surfaceTextures", "preset"];
 
 let state = readSavedState();
 const sceneHost = document.querySelector("#scene");
@@ -71,17 +80,32 @@ const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 let activeDrag = null;
+let activePlanDrag = null;
 
 function readSavedState() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    return saved ? normalizeState(saved) : { ...defaults, furniture: [...defaults.furniture], positions: {} };
+    return saved ? normalizeState(saved) : normalizeState({ ...defaults });
   } catch {
-    return { ...defaults, furniture: [...defaults.furniture], positions: {} };
+    return normalizeState({ ...defaults });
   }
 }
 
 function normalizeState(candidate) {
+  const next = normalizeRoomSettings(candidate);
+  const rawRooms = Array.isArray(candidate.apartmentRooms) ? candidate.apartmentRooms : null;
+  next.apartmentRooms = rawRooms?.length ? rawRooms.slice(0, 20).map((room, index) => {
+    const id = typeof room.id === "string" && /^[\w-]{1,48}$/.test(room.id) ? room.id : `room-${index + 1}`;
+    const settings = normalizeRoomSettings(room.settings || room);
+    return { id, name: String(room.name || `Комната ${index + 1}`).slice(0, 32), x: clampNumber(room.x, -100, 100, index * 0.4), z: clampNumber(room.z, -100, 100, 0), settings };
+  }) : [{ id: "room-1", name: "Комната 1", x: 0, z: 0, settings: Object.fromEntries(roomSettingKeys.map((key) => [key, next[key]])) }];
+  next.activeRoomId = next.apartmentRooms.some((room) => room.id === candidate.activeRoomId) ? candidate.activeRoomId : next.apartmentRooms[0].id;
+  next.mode = candidate.mode === "apartment" ? "apartment" : "room";
+  next.activeFurniture = furnitureItems.includes(candidate.activeFurniture) ? candidate.activeFurniture : next.furniture[0] || furnitureItems[0];
+  return next;
+}
+
+function normalizeRoomSettings(candidate = {}) {
   const next = { ...defaults, ...candidate };
   next.width = clampNumber(next.width, 2, 10, defaults.width);
   next.depth = clampNumber(next.depth, 2, 10, defaults.depth);
@@ -91,13 +115,32 @@ function normalizeState(candidate) {
   const isPreviousLivingDefault = !hasSavedPositions && candidate.preset === "living" && ["sofa", "table", "plant", "lamp"].every((item) => next.furniture.includes(item)) && next.furniture.length === 4;
   if (isPreviousLivingDefault) next.furniture.push("armchair", "rug", "tv");
   next.positions = typeof next.positions === "object" && next.positions !== null && !Array.isArray(next.positions) ? next.positions : {};
+  next.rotations = typeof next.rotations === "object" && next.rotations !== null && !Array.isArray(next.rotations) ? next.rotations : {};
+  next.itemColors = typeof next.itemColors === "object" && next.itemColors !== null && !Array.isArray(next.itemColors) ? next.itemColors : {};
   for (const item of furnitureItems) {
     const position = next.positions[item];
     next.positions[item] = {
       x: clampNumber(position?.x, -next.width / 2, next.width / 2, 0),
       z: clampNumber(position?.z, -next.depth / 2, next.depth / 2, 0),
     };
+    next.rotations[item] = clampNumber(next.rotations[item], 0, 359, 0) % 360;
+    if (!/^#[0-9a-f]{6}$/i.test(next.itemColors[item] || "")) delete next.itemColors[item];
   }
+  next.walls = Array.isArray(next.walls) ? [...new Set(next.walls.filter((side) => validWalls.includes(side)))] : [...defaults.walls];
+  next.windows = Array.isArray(next.windows) ? next.windows.slice(0, 12).map((window, index) => ({
+    id: typeof window.id === "string" ? window.id : `window-${index + 1}`,
+    wall: validWalls.includes(window.wall) ? window.wall : "back",
+    offset: clampNumber(window.offset, -5, 5, 0),
+    width: clampNumber(window.width, 0.6, 3.5, 1.2),
+    height: clampNumber(window.height, 0.5, 2.2, 1.05),
+    bottom: clampNumber(window.bottom, 0.25, 2.5, 0.9),
+  })) : [];
+  next.windows = next.windows.filter((window) => next.walls.includes(window.wall));
+  next.surfaceTextures = typeof next.surfaceTextures === "object" && next.surfaceTextures !== null ? {
+    walls: typeof next.surfaceTextures.walls === "string" && next.surfaceTextures.walls.startsWith("data:image/") ? next.surfaceTextures.walls : "",
+    floor: typeof next.surfaceTextures.floor === "string" && next.surfaceTextures.floor.startsWith("data:image/") ? next.surfaceTextures.floor : "",
+    ceiling: typeof next.surfaceTextures.ceiling === "string" && next.surfaceTextures.ceiling.startsWith("data:image/") ? next.surfaceTextures.ceiling : "",
+  } : { walls: "", floor: "", ceiling: "" };
   next.preset = ["living", "bedroom", "kitchen"].includes(next.preset) ? next.preset : "living";
   next.showCeiling = Boolean(next.showCeiling);
   for (const key of ["wallColor", "ceilingColor", "floorColor", "furnitureColor"]) {
@@ -117,6 +160,16 @@ function colorShade(color, amount) {
 
 function material(color, extra = {}) {
   return new THREE.MeshStandardMaterial({ color, roughness: 0.78, metalness: 0.02, ...extra });
+}
+
+function surfaceMaterial(color, image, repeatX, repeatY, extra = {}) {
+  if (!image) return material(color, extra);
+  const map = new THREE.TextureLoader().load(image);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(Math.max(0.01, repeatX), Math.max(0.01, repeatY));
+  return material(color, { ...extra, map, roughness: 0.92 });
 }
 
 function addBox(parent, position, size, color, options = {}) {
@@ -142,7 +195,10 @@ function cleanGroup(group) {
     if (object.geometry) object.geometry.dispose();
     if (object.material) {
       const materials = Array.isArray(object.material) ? object.material : [object.material];
-      materials.forEach((item) => item.dispose());
+      materials.forEach((item) => {
+        item.map?.dispose();
+        item.dispose();
+      });
     }
   });
 }
@@ -151,21 +207,13 @@ function addRoom() {
   const width = state.width;
   const depth = state.depth;
   const height = state.height;
-  const floor = new THREE.Mesh(new THREE.BoxGeometry(width, 0.12, depth), material(state.floorColor, { roughness: 0.9 }));
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(width, 0.12, depth), surfaceMaterial(state.floorColor, state.surfaceTextures.floor, width / 2.4, depth / 2.4));
   floor.position.y = -0.06;
   floor.receiveShadow = true;
   floor.castShadow = false;
   roomRoot.add(floor);
 
-  const wallThickness = 0.13;
-  const backWall = addBox(roomRoot, [0, height / 2, -depth / 2], [width, height, wallThickness], state.wallColor, { material: { roughness: 0.93 } });
-  const sideWall = addBox(roomRoot, [-width / 2, height / 2, 0], [wallThickness, height, depth], state.wallColor, { material: { roughness: 0.93 } });
-  backWall.receiveShadow = true;
-  sideWall.receiveShadow = true;
-
-  const trimColor = colorShade(state.wallColor, 0.83);
-  addBox(roomRoot, [0, 0.065, -depth / 2 + 0.08], [width - 0.06, 0.12, 0.1], trimColor, { castShadow: false });
-  addBox(roomRoot, [-width / 2 + 0.08, 0.065, 0], [0.1, 0.12, depth - 0.06], trimColor, { castShadow: false });
+  for (const side of state.walls) addWall(side);
 
   const seamColor = colorShade(state.floorColor, 0.86);
   for (let z = -depth / 2 + 0.62; z < depth / 2; z += 0.62) {
@@ -174,13 +222,62 @@ function addRoom() {
   }
 
   if (state.showCeiling) {
-    const ceilingMaterial = material(state.ceilingColor, { transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false, roughness: 1 });
+    const ceilingMaterial = surfaceMaterial(state.ceilingColor, state.surfaceTextures.ceiling, width / 2.4, depth / 2.4, { transparent: true, opacity: state.surfaceTextures.ceiling ? 0.68 : 0.28, side: THREE.DoubleSide, depthWrite: false, roughness: 1 });
     const ceiling = new THREE.Mesh(new THREE.BoxGeometry(width, 0.06, depth), ceilingMaterial);
     ceiling.position.y = height + 0.015;
     ceiling.renderOrder = 2;
     ceiling.receiveShadow = true;
     roomRoot.add(ceiling);
   }
+}
+
+function addWall(side) {
+  const horizontal = side === "back" || side === "front";
+  const length = horizontal ? state.width : state.depth;
+  const position = side === "back" ? [0, 0, -state.depth / 2 + 0.035] : side === "front" ? [0, 0, state.depth / 2 - 0.035] : side === "left" ? [-state.width / 2 + 0.035, 0, 0] : [state.width / 2 - 0.035, 0, 0];
+  const rotation = side === "front" ? Math.PI : side === "left" ? Math.PI / 2 : side === "right" ? -Math.PI / 2 : 0;
+  const wall = new THREE.Group();
+  wall.position.set(...position);
+  wall.rotation.y = rotation;
+  const shape = new THREE.Shape();
+  shape.moveTo(-length / 2, 0);
+  shape.lineTo(length / 2, 0);
+  shape.lineTo(length / 2, state.height);
+  shape.lineTo(-length / 2, state.height);
+  shape.closePath();
+  const windows = state.windows.filter((window) => window.wall === side);
+  for (const window of windows) {
+    const openingWidth = Math.min(window.width, Math.max(0.55, length - 0.3));
+    const center = clampNumber(window.offset, -length / 2 + openingWidth / 2 + 0.08, length / 2 - openingWidth / 2 - 0.08, 0);
+    const bottom = clampNumber(window.bottom, 0.25, Math.max(0.3, state.height - window.height - 0.2), 0.9);
+    const openingHeight = Math.min(window.height, Math.max(0.5, state.height - bottom - 0.12));
+    const hole = new THREE.Path();
+    hole.moveTo(center - openingWidth / 2, bottom);
+    hole.lineTo(center - openingWidth / 2, bottom + openingHeight);
+    hole.lineTo(center + openingWidth / 2, bottom + openingHeight);
+    hole.lineTo(center + openingWidth / 2, bottom);
+    hole.closePath();
+    shape.holes.push(hole);
+  }
+  const wallMesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), surfaceMaterial(state.wallColor, state.surfaceTextures.walls, 1 / 2.7, 1 / 2.5, { side: THREE.DoubleSide, roughness: 0.95 }));
+  wallMesh.receiveShadow = true;
+  wall.add(wallMesh);
+  addBox(wall, [0, 0.065, 0.018], [length, 0.12, 0.045], colorShade(state.wallColor, 0.83), { castShadow: false });
+  for (const window of windows) {
+    const openingWidth = Math.min(window.width, Math.max(0.55, length - 0.3));
+    const center = clampNumber(window.offset, -length / 2 + openingWidth / 2 + 0.08, length / 2 - openingWidth / 2 - 0.08, 0);
+    const bottom = clampNumber(window.bottom, 0.25, Math.max(0.3, state.height - window.height - 0.2), 0.9);
+    const openingHeight = Math.min(window.height, Math.max(0.5, state.height - bottom - 0.12));
+    const frame = "#f2eee7";
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(openingWidth - 0.07, openingHeight - 0.07, 0.025), new THREE.MeshStandardMaterial({ color: "#acd5df", emissive: "#4e8993", emissiveIntensity: 0.18, transparent: true, opacity: 0.68, roughness: 0.25, metalness: 0.08 }));
+    glass.position.set(center, bottom + openingHeight / 2, 0.035);
+    wall.add(glass);
+    addBox(wall, [center, bottom - 0.025, 0.045], [openingWidth + 0.06, 0.07, 0.09], frame, { castShadow: false });
+    addBox(wall, [center, bottom + openingHeight + 0.025, 0.045], [openingWidth + 0.06, 0.07, 0.09], frame, { castShadow: false });
+    for (const dx of [-openingWidth / 2, openingWidth / 2]) addBox(wall, [center + dx, bottom + openingHeight / 2, 0.045], [0.07, openingHeight, 0.09], frame, { castShadow: false });
+    addBox(wall, [center, bottom + openingHeight / 2, 0.052], [openingWidth - 0.05, 0.045, 0.1], frame, { castShadow: false });
+  }
+  roomRoot.add(wall);
 }
 
 function furnitureScale() {
@@ -195,6 +292,7 @@ function createFurnitureGroup(item) {
   const group = new THREE.Group();
   group.name = `Мебель: ${item}`;
   group.userData.furnitureId = item;
+  group.userData.rotationDegrees = state.rotations[item] || 0;
   group.position.set(clampNumber(saved.x, -xLimit, xLimit, 0), 0, clampNumber(saved.z, -zLimit, zLimit, 0));
   state.positions[item] = { x: group.position.x, z: group.position.z };
   roomRoot.add(group);
@@ -424,7 +522,37 @@ function addTv() {
   addBox(parent, [x, 0.65 * s, z + 0.12 * s], [0.42 * s, 0.08 * s, 0.25 * s], "#31393a");
 }
 
+function paintFurniture(group, color) {
+  const paint = new THREE.Color(color);
+  group.traverse((object) => {
+    if (!object.isMesh || !object.material) return;
+    const materials = Array.isArray(object.material) ? object.material : [object.material];
+    for (const item of materials) {
+      if (!item.color || item.emissive && item.emissiveIntensity > 0.5) continue;
+      item.color.lerp(paint, 0.72);
+    }
+  });
+}
+
+function installFurniturePivot(group) {
+  group.updateMatrixWorld(true);
+  const bounds = new THREE.Box3().setFromObject(group);
+  const center = bounds.getCenter(new THREE.Vector3()).sub(group.position);
+  const pivot = new THREE.Group();
+  pivot.position.set(center.x, 0, center.z);
+  const children = [...group.children];
+  for (const child of children) {
+    group.remove(child);
+    child.position.x -= center.x;
+    child.position.z -= center.z;
+    pivot.add(child);
+  }
+  pivot.rotation.y = THREE.MathUtils.degToRad(group.userData.rotationDegrees || 0);
+  group.add(pivot);
+}
+
 function renderRoom() {
+  syncActiveRoom();
   activeDrag = null;
   controls.enabled = true;
   renderer.domElement.classList.remove("is-dragging");
@@ -455,10 +583,19 @@ function renderRoom() {
     const childIndex = roomRoot.children.length;
     builders[item]?.();
     const group = roomRoot.children[childIndex];
-    if (group?.userData.furnitureId) constrainFurnitureGroup(group);
+    if (group?.userData.furnitureId) {
+      installFurniturePivot(group);
+      if (state.itemColors[item]) paintFurniture(group, state.itemColors[item]);
+      constrainFurnitureGroup(group);
+    }
   }
   updateSummary();
   updateFurnitureCount();
+  updateRoomsUI();
+  renderApartmentPlan();
+  updateSurfaceTextureStatus();
+  syncWallControls();
+  updateViewMode();
   scheduleSave();
 }
 
@@ -466,12 +603,124 @@ function formatMeters(value) {
   return Number(value).toLocaleString("ru-RU", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 }
 
+function roomSettingsFrom(source = state) {
+  return Object.fromEntries(roomSettingKeys.map((key) => [key, source[key]]));
+}
+
+function activeRoomRecord() {
+  return state.apartmentRooms.find((room) => room.id === state.activeRoomId) || state.apartmentRooms[0];
+}
+
+function syncActiveRoom() {
+  const room = activeRoomRecord();
+  if (room) room.settings = roomSettingsFrom();
+}
+
+function switchRoom(roomId, returnToRoomView = true) {
+  syncActiveRoom();
+  const room = state.apartmentRooms.find((item) => item.id === roomId);
+  if (!room) return;
+  state = { ...normalizeRoomSettings(room.settings), apartmentRooms: state.apartmentRooms, activeRoomId: room.id, mode: returnToRoomView ? "room" : state.mode, activeFurniture: state.activeFurniture };
+  if (!state.furniture.includes(state.activeFurniture)) state.activeFurniture = state.furniture[0] || furnitureItems[0];
+  syncControls();
+  renderRoom();
+  setCameraHome();
+}
+
+function escapeXml(value) {
+  return String(value).replace(/[<>&"']/g, (character) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&apos;" })[character]);
+}
+
+function renderApartmentPlan() {
+  const host = document.querySelector("#apartment-plan");
+  if (!host || !state.apartmentRooms?.length) return;
+  const scale = 66;
+  const padding = 66;
+  const minX = Math.min(...state.apartmentRooms.map((room) => room.x));
+  const minZ = Math.min(...state.apartmentRooms.map((room) => room.z));
+  const maxX = Math.max(...state.apartmentRooms.map((room) => room.x + room.settings.width));
+  const maxZ = Math.max(...state.apartmentRooms.map((room) => room.z + room.settings.depth));
+  const viewWidth = Math.max(420, (maxX - minX) * scale + padding * 2);
+  const viewHeight = Math.max(320, (maxZ - minZ) * scale + padding * 2);
+  const blocks = state.apartmentRooms.map((room) => {
+    const settings = room.settings;
+    const x = padding + (room.x - minX) * scale;
+    const y = padding + (room.z - minZ) * scale;
+    const width = settings.width * scale;
+    const depth = settings.depth * scale;
+    const roomWindows = settings.windows || [];
+    const walls = settings.walls || [];
+    const lines = walls.map((side) => {
+      const start = side === "back" ? [x, y, x + width, y] : side === "front" ? [x, y + depth, x + width, y + depth] : side === "left" ? [x, y, x, y + depth] : [x + width, y, x + width, y + depth];
+      const normal = `<line class="wall-line" x1="${start[0]}" y1="${start[1]}" x2="${start[2]}" y2="${start[3]}" />`;
+      const windowOnWall = roomWindows.some((window) => window.wall === side);
+      if (!windowOnWall) return normal;
+      const alongX = side === "back" || side === "front";
+      const center = alongX ? x + width / 2 : y + depth / 2;
+      const halfWindow = 0.62 * scale;
+      const marker = alongX ? `<line class="window-line" x1="${center - halfWindow}" y1="${start[1]}" x2="${center + halfWindow}" y2="${start[1]}" />` : `<line class="window-line" x1="${start[0]}" y1="${center - halfWindow}" x2="${start[0]}" y2="${center + halfWindow}" />`;
+      return normal + marker;
+    }).join("");
+    const safeName = escapeXml(room.name);
+    return `<g class="plan-room ${room.id === state.activeRoomId ? "active" : ""}" data-room-id="${escapeXml(room.id)}" tabindex="0" role="button" aria-label="Выбрать ${safeName}"><rect class="room-fill" x="${x}" y="${y}" width="${width}" height="${depth}" rx="4"/><g>${lines}</g><text class="room-label" x="${x + width / 2}" y="${y + depth / 2 - 4}">${safeName}</text><text class="room-size" x="${x + width / 2}" y="${y + depth / 2 + 14}">${formatMeters(settings.width)} × ${formatMeters(settings.depth)} м</text></g>`;
+  }).join("");
+  host.innerHTML = `<div class="plan-caption">План сверху · перетаскивайте прямоугольники</div><svg viewBox="0 0 ${viewWidth} ${viewHeight}" preserveAspectRatio="xMidYMid meet" role="group" aria-label="Комнаты квартиры">${blocks}</svg>`;
+}
+
+function updateRoomsUI() {
+  const room = activeRoomRecord();
+  if (!room) return;
+  const nameInput = document.querySelector("#room-name");
+  if (nameInput && document.activeElement !== nameInput) nameInput.value = room.name;
+  const list = document.querySelector("#room-list");
+  if (list) list.innerHTML = state.apartmentRooms.map((item, index) => `<button type="button" class="room-list-button ${item.id === state.activeRoomId ? "active" : ""}" data-room-id="${escapeXml(item.id)}"><i class="room-dot"></i><span>${escapeXml(item.name)}</span><small>${formatMeters(item.settings.width * item.settings.depth)} м²</small>${state.apartmentRooms.length > 1 ? `<b class="remove-room" data-remove-room="${escapeXml(item.id)}" aria-label="Удалить комнату">×</b>` : ""}</button>`).join("");
+  const addButton = document.querySelector("#add-room");
+  addButton.disabled = state.apartmentRooms.length >= 20;
+  addButton.textContent = addButton.disabled ? "Добавлено максимум 20 комнат" : "＋ Добавить комнату";
+}
+
+function updateViewMode() {
+  const apartmentMode = state.mode === "apartment";
+  document.querySelector("#scene").hidden = apartmentMode;
+  document.querySelector("#apartment-plan").hidden = !apartmentMode;
+  document.querySelector("#scene-wrap").classList.toggle("apartment-mode", apartmentMode);
+  document.querySelector("#view-room").classList.toggle("active", !apartmentMode);
+  document.querySelector("#view-apartment").classList.toggle("active", apartmentMode);
+  document.querySelector("#view-heading").textContent = apartmentMode ? "План квартиры" : "Предпросмотр";
+  document.querySelector("#view-caption").textContent = apartmentMode ? "Расположение и размеры комнат" : "3D-модель: " + (activeRoomRecord()?.name || "комната");
+  document.querySelector(".workspace-footer").classList.toggle("apartment-view", apartmentMode);
+}
+
+function syncWallControls() {
+  const side = document.querySelector("#wall-side").value;
+  const hasWall = state.walls.includes(side);
+  document.querySelector("#toggle-wall").textContent = hasWall ? "− Убрать стену" : "＋ Добавить стену";
+  document.querySelector("#wall-status").textContent = `${state.walls.length} стен · выбрана: ${wallNames[side]}`;
+  const windows = state.windows.filter((window) => window.wall === side);
+  document.querySelector("#window-list").innerHTML = windows.map((window, index) => `<button type="button" class="window-chip" data-window-id="${escapeXml(window.id)}">Окно ${index + 1} ×</button>`).join("");
+}
+
+function updateSurfaceTextureStatus() {
+  const surface = document.querySelector("#texture-surface").value;
+  const image = state.surfaceTextures[surface];
+  const names = { walls: "стенах", floor: "полу", ceiling: "потолке" };
+  document.querySelector("#texture-status").textContent = image ? `Изображение нанесено на ${names[surface]}.` : `На ${names[surface]} пока нет изображения.`;
+  document.querySelector("#clear-texture").disabled = !image;
+}
+
+function setProjectMode(mode) {
+  state.mode = mode;
+  updateViewMode();
+  if (mode === "apartment") renderApartmentPlan();
+  scheduleSave();
+}
+
 function updateSummary() {
   const area = state.width * state.depth;
+  const room = activeRoomRecord();
   document.querySelector("#area-value").textContent = `${formatMeters(area)} м²`;
   document.querySelector("#summary-size").textContent = `${formatMeters(state.width)} × ${formatMeters(state.depth)} × ${formatMeters(state.height)} м`;
-  const presetNames = { living: "Гостиная", bedroom: "Спальня", kitchen: "Кухня" };
-  document.querySelector("#summary-caption").textContent = `${presetNames[state.preset]} · ${formatMeters(area)} м²`;
+  document.querySelector("#summary-caption").textContent = `${room?.name || "Комната"} · ${formatMeters(area)} м²`;
   document.querySelector("#tag-width").textContent = `${formatMeters(state.width)} м`;
   document.querySelector("#tag-depth").textContent = `${formatMeters(state.depth)} м`;
 }
@@ -490,6 +739,14 @@ function syncControls() {
   document.querySelector("#ceiling-color").value = state.ceilingColor;
   document.querySelector("#floor-color").value = state.floorColor;
   document.querySelector("#furniture-color").value = state.furnitureColor;
+  document.querySelector("#active-furniture").innerHTML = furnitureItems.map((item) => `<option value="${item}">${furnitureNames[item]}${state.furniture.includes(item) ? "" : " · не добавлен"}</option>`).join("");
+  document.querySelector("#active-furniture").value = state.activeFurniture;
+  const activeColor = state.itemColors[state.activeFurniture] || state.furnitureColor;
+  document.querySelector("#selected-furniture-color").value = activeColor;
+  document.querySelector("#selected-furniture-hex").textContent = activeColor.toUpperCase();
+  const rotation = state.rotations[state.activeFurniture] || 0;
+  document.querySelector("#rotation-slider").value = rotation;
+  document.querySelector("#rotation-value").textContent = `${rotation}°`;
   document.querySelector("#show-ceiling").checked = state.showCeiling;
   for (const [id, key] of [["wall-hex", "wallColor"], ["ceiling-hex", "ceilingColor"], ["floor-hex", "floorColor"], ["furniture-hex", "furnitureColor"]]) {
     document.getElementById(id).textContent = state[key].toUpperCase();
@@ -505,7 +762,7 @@ function syncControls() {
 function scheduleSave() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch { /* Storage can be disabled in private browsing. */ }
+    try { syncActiveRoom(); localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch { /* Storage can be disabled in private browsing. */ }
   }, 250);
 }
 
@@ -569,6 +826,8 @@ function onScenePointerDown(event) {
   if (event.button !== undefined && event.button !== 0) return;
   const group = furnitureAtEvent(event);
   if (!group) return;
+  state.activeFurniture = group.userData.furnitureId;
+  syncControls();
   const point = floorPointAtEvent(event);
   if (!point) return;
   event.preventDefault();
@@ -650,7 +909,6 @@ for (const [inputId, stateKey, labelId] of [
   ["wall-color", "wallColor", "wall-hex"],
   ["ceiling-color", "ceilingColor", "ceiling-hex"],
   ["floor-color", "floorColor", "floor-hex"],
-  ["furniture-color", "furnitureColor", "furniture-hex"],
 ]) {
   document.getElementById(inputId).addEventListener("input", (event) => {
     state[stateKey] = event.currentTarget.value;
@@ -667,6 +925,7 @@ document.querySelector("#show-ceiling").addEventListener("change", (event) => {
 document.querySelectorAll(".preset-card").forEach((button) => button.addEventListener("click", () => {
   state.preset = button.dataset.preset;
   state.furniture = [...presetFurniture[state.preset]];
+  state.itemColors = {};
   if (state.preset === "bedroom") state.furnitureColor = "#918a9c";
   if (state.preset === "living") state.furnitureColor = "#a47e6b";
   if (state.preset === "kitchen") state.furnitureColor = "#82918a";
@@ -677,9 +936,221 @@ document.querySelectorAll(".preset-card").forEach((button) => button.addEventLis
 document.querySelectorAll(".furniture-card").forEach((button) => button.addEventListener("click", () => {
   const item = button.dataset.item;
   state.furniture = state.furniture.includes(item) ? state.furniture.filter((value) => value !== item) : [...state.furniture, item];
+  if (state.furniture.includes(item)) state.activeFurniture = item;
+  else if (state.activeFurniture === item) state.activeFurniture = state.furniture[0] || furnitureItems[0];
   syncControls();
   renderRoom();
 }));
+
+document.querySelector("#active-furniture").addEventListener("change", (event) => {
+  state.activeFurniture = event.currentTarget.value;
+  syncControls();
+});
+
+document.querySelector("#selected-furniture-color").addEventListener("input", (event) => {
+  const color = event.currentTarget.value;
+  state.itemColors[state.activeFurniture] = color;
+  document.querySelector("#selected-furniture-hex").textContent = color.toUpperCase();
+  renderRoom();
+});
+
+document.querySelector("#furniture-color").addEventListener("input", (event) => {
+  state.furnitureColor = event.currentTarget.value;
+  for (const item of furnitureItems) state.itemColors[item] = state.furnitureColor;
+  document.querySelector("#furniture-hex").textContent = state.furnitureColor.toUpperCase();
+  syncControls();
+  renderRoom();
+});
+
+function setFurnitureRotation(value) {
+  const item = state.activeFurniture;
+  const rotation = ((Math.round(value / 15) * 15) % 360 + 360) % 360;
+  state.rotations[item] = rotation;
+  syncControls();
+  renderRoom();
+}
+
+document.querySelector("#rotation-slider").addEventListener("input", (event) => setFurnitureRotation(Number(event.currentTarget.value)));
+document.querySelector("#rotate-left").addEventListener("click", () => setFurnitureRotation((state.rotations[state.activeFurniture] || 0) - 15));
+document.querySelector("#rotate-right").addEventListener("click", () => setFurnitureRotation((state.rotations[state.activeFurniture] || 0) + 15));
+
+document.querySelector("#wall-side").addEventListener("change", syncWallControls);
+document.querySelector("#toggle-wall").addEventListener("click", () => {
+  const side = document.querySelector("#wall-side").value;
+  if (state.walls.includes(side)) {
+    state.walls = state.walls.filter((wall) => wall !== side);
+    state.windows = state.windows.filter((window) => window.wall !== side);
+  } else state.walls.push(side);
+  renderRoom();
+});
+
+document.querySelector("#add-window").addEventListener("click", () => {
+  const side = document.querySelector("#wall-side").value;
+  const length = side === "back" || side === "front" ? state.width : state.depth;
+  if (!state.walls.includes(side)) state.walls.push(side);
+  const sameWallCount = state.windows.filter((window) => window.wall === side).length;
+  if (sameWallCount >= 3) {
+    showToast("На одной стене можно разместить до трёх окон");
+    return;
+  }
+  const offset = sameWallCount === 0 ? 0 : (sameWallCount === 1 ? -1 : 1) * Math.min(0.65, length / 4);
+  state.windows.push({ id: `window-${Date.now()}`, wall: side, offset, width: Math.min(1.2, length - 0.4), height: Math.min(1.05, state.height - 1.15), bottom: 0.9 });
+  renderRoom();
+  showToast("Окно добавлено на стену");
+});
+
+document.querySelector("#window-list").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-window-id]");
+  if (!button) return;
+  state.windows = state.windows.filter((window) => window.id !== button.dataset.windowId);
+  renderRoom();
+});
+
+document.querySelector("#room-name").addEventListener("input", (event) => {
+  const room = activeRoomRecord();
+  if (!room) return;
+  room.name = event.currentTarget.value.trim().slice(0, 32) || "Комната";
+  updateRoomsUI();
+  updateSummary();
+  updateViewMode();
+  renderApartmentPlan();
+  scheduleSave();
+});
+
+document.querySelector("#room-list").addEventListener("click", (event) => {
+  const remove = event.target.closest("[data-remove-room]");
+  if (remove) {
+    event.stopPropagation();
+    if (state.apartmentRooms.length < 2) return;
+    const id = remove.dataset.removeRoom;
+    const removingActive = state.activeRoomId === id;
+    if (removingActive) syncActiveRoom();
+    const nextRoom = state.apartmentRooms.find((room) => room.id !== id);
+    state.apartmentRooms = state.apartmentRooms.filter((room) => room.id !== id);
+    if (removingActive) {
+      state = { ...normalizeRoomSettings(nextRoom.settings), apartmentRooms: state.apartmentRooms, activeRoomId: nextRoom.id, mode: "room", activeFurniture: state.activeFurniture };
+      if (!state.furniture.includes(state.activeFurniture)) state.activeFurniture = state.furniture[0] || furnitureItems[0];
+      syncControls();
+      renderRoom();
+      setCameraHome();
+    }
+    else { updateRoomsUI(); renderApartmentPlan(); scheduleSave(); }
+    return;
+  }
+  const button = event.target.closest("[data-room-id]");
+  if (button) switchRoom(button.dataset.roomId, true);
+});
+
+document.querySelector("#add-room").addEventListener("click", () => {
+  if (state.apartmentRooms.length >= 20) { showToast("В одном проекте может быть до 20 комнат"); return; }
+  syncActiveRoom();
+  const copied = roomSettingsFrom();
+  const width = Math.min(5, Math.max(2.6, copied.width));
+  const depth = Math.min(5, Math.max(2.6, copied.depth));
+  const settings = normalizeRoomSettings({ ...copied, width, depth, furniture: [], positions: {}, rotations: {}, itemColors: {}, walls: ["back", "left"], windows: [], surfaceTextures: { walls: "", floor: "", ceiling: "" }, preset: "living" });
+  const nextIndex = state.apartmentRooms.length;
+  const rowStart = Math.floor(nextIndex / 3) * 3;
+  const rowRooms = state.apartmentRooms.slice(rowStart);
+  const roomX = nextIndex % 3 === 0 ? Math.min(...state.apartmentRooms.map((room) => room.x)) : Math.max(...rowRooms.map((room) => room.x + room.settings.width)) + 0.35;
+  const roomZ = nextIndex % 3 === 0 ? Math.max(...state.apartmentRooms.map((room) => room.z + room.settings.depth)) + 0.35 : rowRooms[0].z;
+  const room = { id: `room-${Date.now()}`, name: `Комната ${state.apartmentRooms.length + 1}`, x: roomX, z: roomZ, settings };
+  state.apartmentRooms.push(room);
+  state = { ...settings, apartmentRooms: state.apartmentRooms, activeRoomId: room.id, mode: "room", activeFurniture: furnitureItems[0] };
+  syncControls();
+  renderRoom();
+  setCameraHome();
+  showToast("Комната добавлена в план квартиры");
+});
+
+document.querySelector("#view-room").addEventListener("click", () => setProjectMode("room"));
+document.querySelector("#view-apartment").addEventListener("click", () => setProjectMode("apartment"));
+
+const apartmentPlan = document.querySelector("#apartment-plan");
+apartmentPlan.addEventListener("pointerdown", (event) => {
+  const group = event.target.closest("[data-room-id]");
+  const svg = apartmentPlan.querySelector("svg");
+  if (!group || !svg) return;
+  const room = state.apartmentRooms.find((item) => item.id === group.dataset.roomId);
+  if (!room) return;
+  const point = svg.createSVGPoint();
+  point.x = event.clientX;
+  point.y = event.clientY;
+  const planPoint = point.matrixTransform(svg.getScreenCTM().inverse());
+  group.setAttribute("transform", "translate(0,0)");
+  activePlanDrag = { roomId: room.id, svg, lastX: planPoint.x, lastY: planPoint.y, moved: false };
+  svg.setPointerCapture?.(event.pointerId);
+  event.preventDefault();
+});
+
+apartmentPlan.addEventListener("pointermove", (event) => {
+  if (!activePlanDrag) return;
+  const point = activePlanDrag.svg.createSVGPoint();
+  point.x = event.clientX;
+  point.y = event.clientY;
+  const planPoint = point.matrixTransform(activePlanDrag.svg.getScreenCTM().inverse());
+  const room = state.apartmentRooms.find((item) => item.id === activePlanDrag.roomId);
+  if (!room) return;
+  const dx = (planPoint.x - activePlanDrag.lastX) / 66;
+  const dz = (planPoint.y - activePlanDrag.lastY) / 66;
+  if (Math.abs(dx) + Math.abs(dz) > 0) activePlanDrag.moved = true;
+  room.x += dx;
+  room.z += dz;
+  activePlanDrag.lastX = planPoint.x;
+  activePlanDrag.lastY = planPoint.y;
+  const group = apartmentPlan.querySelector(`[data-room-id="${CSS.escape(room.id)}"]`);
+  if (group) {
+    const transform = group.getAttribute("transform");
+    const match = transform?.match(/translate\(([-\d.]+),([-\d.]+)\)/);
+    if (match) group.setAttribute("transform", `translate(${Number(match[1]) + dx * 66},${Number(match[2]) + dz * 66})`);
+  }
+});
+
+function finishApartmentPlanDrag() {
+  if (!activePlanDrag) return;
+  const { roomId, moved } = activePlanDrag;
+  activePlanDrag = null;
+  if (moved) {
+    renderApartmentPlan();
+    updateRoomsUI();
+    scheduleSave();
+  } else switchRoom(roomId, false);
+}
+
+apartmentPlan.addEventListener("pointerup", finishApartmentPlanDrag);
+apartmentPlan.addEventListener("pointercancel", finishApartmentPlanDrag);
+
+document.querySelector("#texture-surface").addEventListener("change", updateSurfaceTextureStatus);
+document.querySelector("#upload-texture").addEventListener("click", () => document.querySelector("#texture-file").click());
+document.querySelector("#texture-file").addEventListener("change", async (event) => {
+  const file = event.currentTarget.files?.[0];
+  if (!file) return;
+  if (!file.type.startsWith("image/")) { showToast("Выберите файл изображения"); return; }
+  if (file.size > 12 * 1024 * 1024) { showToast("Выберите изображение размером до 12 МБ"); return; }
+  try {
+    const bitmap = await createImageBitmap(file);
+    const ratio = Math.min(1, 900 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * ratio));
+    canvas.height = Math.max(1, Math.round(bitmap.height * ratio));
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close?.();
+    state.surfaceTextures[document.querySelector("#texture-surface").value] = canvas.toDataURL("image/jpeg", 0.78);
+    renderRoom();
+    showToast("Изображение нанесено на поверхность");
+  } catch {
+    showToast("Не удалось обработать это изображение");
+  }
+  event.currentTarget.value = "";
+});
+document.querySelector("#clear-texture").addEventListener("click", () => {
+  const surface = document.querySelector("#texture-surface").value;
+  state.surfaceTextures[surface] = "";
+  renderRoom();
+  showToast("Текстура убрана");
+});
 
 document.querySelector("#save-project").addEventListener("click", () => {
   try {
@@ -691,7 +1162,7 @@ document.querySelector("#save-project").addEventListener("click", () => {
 });
 
 document.querySelector("#reset-project").addEventListener("click", () => {
-  state = { ...defaults, furniture: [...defaults.furniture], positions: {} };
+  state = normalizeState({ ...defaults, furniture: [...defaults.furniture], positions: {}, apartmentRooms: undefined, activeRoomId: undefined, mode: "room" });
   syncControls();
   renderRoom();
   setCameraHome();
