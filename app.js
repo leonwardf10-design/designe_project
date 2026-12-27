@@ -704,6 +704,8 @@ function updateViewMode() {
   document.querySelector("#view-heading").textContent = apartmentMode ? "План квартиры" : "Предпросмотр";
   document.querySelector("#view-caption").textContent = apartmentMode ? "Расположение и размеры комнат" : "3D-модель: " + (activeRoomRecord()?.name || "комната");
   document.querySelector(".workspace-footer").classList.toggle("apartment-view", apartmentMode);
+  document.querySelector("#add-room").hidden = !apartmentMode;
+  document.querySelector("#apartment-tip").textContent = apartmentMode ? "Перетаскивайте комнаты на плане, чтобы менять их положение." : "Чтобы добавить комнату, переключите просмотр на «План квартиры».";
 }
 
 function syncWallControls() {
@@ -743,6 +745,7 @@ function updateSurfaceTextureStatus() {
 }
 
 function setProjectMode(mode) {
+  if (mode === "apartment") document.querySelector(".apartment-section").open = true;
   state.mode = mode;
   updateViewMode();
   if (mode === "apartment") renderApartmentPlan();
@@ -1111,6 +1114,10 @@ document.querySelector("#room-list").addEventListener("click", (event) => {
 });
 
 document.querySelector("#add-room").addEventListener("click", () => {
+  if (state.mode !== "apartment") {
+    showToast("Сначала включите режим «План квартиры»");
+    return;
+  }
   if (state.apartmentRooms.length >= 20) { showToast("В одном проекте может быть до 20 комнат"); return; }
   syncActiveRoom();
   const copied = roomSettingsFrom();
@@ -1252,6 +1259,20 @@ document.querySelector("#download-image").addEventListener("click", () => {
   link.href = renderer.domElement.toDataURL("image/png");
   link.click();
   showToast("Изображение 3D сохранено");
+});
+
+const PANEL_STORAGE_KEY = "komnata-open-panels-v1";
+let openPanelPreferences = {};
+try {
+  openPanelPreferences = JSON.parse(localStorage.getItem(PANEL_STORAGE_KEY) || "{}") || {};
+} catch { /* Panel state is optional when browser storage is unavailable. */ }
+document.querySelectorAll("details.step-section[data-panel]").forEach((panel) => {
+  const savedOpen = openPanelPreferences[panel.dataset.panel];
+  if (typeof savedOpen === "boolean") panel.open = savedOpen;
+  panel.addEventListener("toggle", () => {
+    openPanelPreferences[panel.dataset.panel] = panel.open;
+    try { localStorage.setItem(PANEL_STORAGE_KEY, JSON.stringify(openPanelPreferences)); } catch { /* Panel state is optional when browser storage is unavailable. */ }
+  });
 });
 
 syncControls();
