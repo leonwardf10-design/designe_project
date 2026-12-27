@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f6f4f0" />
+    <meta name="description" content="Простой 3D-конструктор интерьера комнаты. Задайте размеры, выберите отделку и мебель, сохраните изображение проекта." />
+    <title>Комната — 3D-конструктор интерьера</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+        }
+      }
+    </script>
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Комната, на главную">
+        <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span>комната<span class="brand-dot">.</span></span>
+      </a>
+      <div class="topbar-center"><span class="save-indicator"><i></i> Проект на этом устройстве</span></div>
+      <div class="topbar-actions">
+        <button class="button button-quiet" id="reset-project" type="button">Сбросить</button>
+        <button class="button button-dark" id="save-project" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3.5h10l2.5 2.5v10.5H3.5v-13h.5Zm2 0v4h7v-4M6 16v-5h8v5" /></svg> Сохранить проект</button>
+      </div>
+    </header>
+
+    <main class="app-shell">
+      <aside class="sidebar" aria-label="Настройки комнаты">
+        <div class="sidebar-heading">
+          <div class="eyebrow">ВАШ ПРОЕКТ</div>
+          <h1>Создайте свою<br />комнату</h1>
+          <p>Меняйте параметры — результат сразу появится в 3D.</p>
+        </div>
+
+        <section class="step-section">
+          <div class="step-title"><span class="step-number">1</span><div><h2>Размеры комнаты</h2><p>Укажите реальные размеры в метрах</p></div></div>
+          <div class="dimension-grid">
+            <label class="dimension-field"><span>Ширина</span><div class="number-wrap"><input type="number" id="width" min="2" max="10" step="0.1" value="4.2" aria-label="Ширина комнаты в метрах" /><small>м</small></div></label>
+            <label class="dimension-field"><span>Длина</span><div class="number-wrap"><input type="number" id="depth" min="2" max="10" step="0.1" value="5.2" aria-label="Длина комнаты в метрах" /><small>м</small></div></label>
+            <label class="dimension-field"><span>Высота</span><div class="number-wrap"><input type="number" id="height" min="2" max="5" step="0.1" value="2.8" aria-label="Высота комнаты в метрах" /><small>м</small></div></label>
+          </div>
+          <div class="area-note"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3h14v14H3zM3 8h5V3m9 9h-5v5" /></svg><span>Площадь комнаты</span><strong id="area-value">21,8 м²</strong></div>
+        </section>
+
+        <section class="step-section">
+          <div class="step-title"><span class="step-number">2</span><div><h2>Стиль комнаты</h2><p>Выберите основу для проекта</p></div></div>
+          <div class="preset-grid" role="group" aria-label="Готовые варианты комнаты">
+            <button type="button" class="preset-card active" data-preset="living"><span class="preset-emoji">🛋️</span><span>Гостиная</span></button>
+            <button type="button" class="preset-card" data-preset="bedroom"><span class="preset-emoji">🛏️</span><span>Спальня</span></button>
+            <button type="button" class="preset-card" data-preset="kitchen"><span class="preset-emoji">🍽️</span><span>Кухня</span></button>
+          </div>
+        </section>
+
+        <section class="step-section">
+          <div class="step-title"><span class="step-number">3</span><div><h2>Отделка</h2><p>Нажмите на цвет, чтобы изменить</p></div></div>
+          <div class="finish-list">
+            <label class="finish-row"><span class="finish-icon wall-icon" aria-hidden="true"></span><span class="finish-name">Стены</span><div class="color-picker"><input type="color" id="wall-color" value="#e9e2d7" aria-label="Цвет стен" /><span id="wall-hex">#E9E2D7</span></div></label>
+            <label class="finish-row"><span class="finish-icon ceiling-icon" aria-hidden="true"></span><span class="finish-name">Потолок</span><div class="color-picker"><input type="color" id="ceiling-color" value="#f7f5f0" aria-label="Цвет потолка" /><span id="ceiling-hex">#F7F5F0</span></div></label>
+            <label class="finish-row"><span class="finish-icon floor-icon" aria-hidden="true"></span><span class="finish-name">Пол</span><div class="color-picker"><input type="color" id="floor-color" value="#b9906e" aria-label="Цвет пола" /><span id="floor-hex">#B9906E</span></div></label>
+          </div>
+          <label class="checkbox-row"><input type="checkbox" id="show-ceiling" checked /><span class="custom-check"></span><span>Показывать потолок</span><span class="hint-dot" title="Потолок слегка прозрачный, чтобы было видно интерьер">?</span></label>
+        </section>
+
+        <section class="step-section furniture-section">
+          <div class="step-title"><span class="step-number">4</span><div><h2>Мебель и свет</h2><p>Отметьте то, что хотите добавить</p></div></div>
+          <div class="furniture-grid">
+            <button type="button" class="furniture-card selected" data-item="sofa" aria-pressed="true"><span class="furniture-emoji">🛋️</span><span>Диван</span><i></i></button>
+            <button type="button" class="furniture-card selected" data-item="table" aria-pressed="true"><span class="furniture-emoji">🪑</span><span>Столик</span><i></i></button>
+            <button type="button" class="furniture-card" data-item="bed" aria-pressed="false"><span class="furniture-emoji">🛏️</span><span>Кровать</span><i></i></button>
+            <button type="button" class="furniture-card" data-item="kitchen" aria-pressed="false"><span class="furniture-emoji">🍳</span><span>Кухня</span><i></i></button>
+            <button type="button" class="furniture-card selected" data-item="plant" aria-pressed="true"><span class="furniture-emoji">🪴</span><span>Растение</span><i></i></button>
+            <button type="button" class="furniture-card selected" data-item="lamp" aria-pressed="true"><span class="furniture-emoji">💡</span><span>Свет</span><i></i></button>
+          </div>
+          <label class="finish-row furniture-color-row"><span class="finish-icon fabric-icon" aria-hidden="true"></span><span class="finish-name">Цвет мебели</span><div class="color-picker"><input type="color" id="furniture-color" value="#a47e6b" aria-label="Цвет мебели" /><span id="furniture-hex">#A47E6B</span></div></label>
+        </section>
+
+        <div class="sidebar-bottom-tip"><span class="tip-sparkle">✦</span><div><strong>Подсказка</strong><p>Зажмите мышь и двигайте, чтобы повернуть комнату. Колёсико приближает и отдаляет.</p></div></div>
+        <div class="sidebar-footer">Все изменения сохраняются в браузере</div>
+      </aside>
+
+      <section class="workspace" aria-label="3D-предпросмотр проекта">
+        <div class="workspace-toolbar">
+          <div class="view-title"><span class="live-dot"></span><div><strong>Предпросмотр</strong><span>3D-модель вашей комнаты</span></div></div>
+          <div class="toolbar-actions">
+            <button class="tool-button" id="reset-camera" type="button" title="Вернуть исходный ракурс"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.3 8a7 7 0 1 1-.2 4M3 3.5V8h4.5" /></svg><span>Сбросить ракурс</span></button>
+            <button class="tool-button" id="download-image" type="button" title="Скачать изображение комнаты"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5v10m-3.5-3.5L10 12.5l3.5-3.5M3 14v3h14v-3" /></svg><span>Скачать 3D</span></button>
+          </div>
+        </div>
+        <div class="scene-wrap" id="scene-wrap">
+          <div class="scene-glow"></div>
+          <div id="scene" class="scene" aria-label="Интерактивная 3D-модель комнаты"></div>
+          <div class="scene-hint"><span class="mouse-icon"><i></i></span><span>Перетаскивайте, чтобы вращать</span><span class="hint-divider">·</span><span>Колёсико — масштаб</span></div>
+          <div class="dimension-tag dimension-width"><span id="tag-width">4,2 м</span></div>
+          <div class="dimension-tag dimension-depth"><span id="tag-depth">5,2 м</span></div>
+          <div class="scene-corner-label"><span class="corner-line"></span>ВИД 3D</div>
+        </div>
+        <div class="workspace-footer">
+          <div class="room-summary"><span class="summary-icon"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 7 10 3l7.5 4v9.5h-15zM2.5 7H17.5M7 16.5v-5h6v5" /></svg></span><div><strong id="summary-size">4,2 × 5,2 × 2,8 м</strong><span id="summary-caption">Комната · 21,8 м²</span></div></div>
+          <div class="legend"><span><i class="legend-wall"></i>Стены</span><span><i class="legend-floor"></i>Пол</span><span><i class="legend-furniture"></i>Мебель</span></div>
+        </div>
+      </section>
+    </main>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>
