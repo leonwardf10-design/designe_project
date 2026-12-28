@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
 const STORAGE_KEY = "komnata-interior-project-v1";
 const defaults = {
@@ -30,8 +31,9 @@ const presetFurniture = {
   kitchen: ["kitchen", "table", "chair", "lamp", "plant"],
 };
 
-const furnitureItems = ["sofa", "bed", "table", "kitchen", "plant", "lamp", "armchair", "chair", "desk", "bookshelf", "wardrobe", "dresser", "nightstand", "rug", "tv"];
+const furnitureItems = ["sofa", "bed", "table", "kitchen", "plant", "lamp", "armchair", "chair", "desk", "bookshelf", "wardrobe", "dresser", "nightstand", "rug", "tv", "sageSofa", "crystalPendant"];
 const furnitureNames = { sofa: "Диван", bed: "Кровать", table: "Столик", kitchen: "Кухня", plant: "Растение", lamp: "Светильник", armchair: "Кресло", chair: "Стул", desk: "Рабочий стол", bookshelf: "Стеллаж", wardrobe: "Шкаф", dresser: "Комод", nightstand: "Тумба", rug: "Ковёр", tv: "ТВ-тумба" };
+Object.assign(furnitureNames, { sageSofa: "Диван Салфей", crystalPendant: "Подвес Кристалл" });
 const wallNames = { back: "Дальняя стена", front: "Ближняя стена", left: "Левая стена", right: "Правая стена" };
 const validWalls = Object.keys(wallNames);
 const roomSettingKeys = ["width", "depth", "height", "wallColor", "wallColors", "ceilingColor", "floorColor", "furnitureColor", "showCeiling", "ceilingMode", "furniture", "positions", "rotations", "itemColors", "itemTextures", "walls", "windows", "surfaceTextures", "preset"];
@@ -411,7 +413,7 @@ function createFurnitureGroup(item) {
 }
 
 function furnitureIsSolid(group) {
-  return group?.userData.furnitureId && !["rug", "lamp"].includes(group.userData.furnitureId);
+  return group?.userData.furnitureId && !["rug", "lamp", "crystalPendant"].includes(group.userData.furnitureId);
 }
 
 function furnitureBounds(group) {
@@ -497,6 +499,106 @@ function addSofa() {
   }
   for (const dx of [-0.78, 0.78]) for (const dz of [-0.27, 0.27]) {
     addBox(parent, [x + dx * s, 0.1 * s, z + dz * s], [0.07 * s, 0.2 * s, 0.07 * s], wood);
+  }
+}
+
+function addSoftBox(parent, position, size, radius, color) {
+  const mesh = new THREE.Mesh(
+    new RoundedBoxGeometry(...size, 5, Math.min(radius, ...size.map((value) => value / 2))),
+    material(color, { roughness: 0.94 })
+  );
+  mesh.position.set(...position);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+
+function addSeatPiping(parent, width, depth, radius, y, color) {
+  const points = [];
+  const corners = [
+    [width / 2 - radius, depth / 2 - radius, 0],
+    [-width / 2 + radius, depth / 2 - radius, Math.PI / 2],
+    [-width / 2 + radius, -depth / 2 + radius, Math.PI],
+    [width / 2 - radius, -depth / 2 + radius, Math.PI * 1.5],
+  ];
+  for (const [x, z, start] of corners) {
+    for (let step = 0; step <= 6; step += 1) {
+      const angle = start + step / 6 * Math.PI / 2;
+      points.push(new THREE.Vector3(x + Math.cos(angle) * radius, y, z + Math.sin(angle) * radius));
+    }
+  }
+  const curve = new THREE.CatmullRomCurve3(points, true);
+  const seam = new THREE.Mesh(new THREE.TubeGeometry(curve, 100, 0.0025, 6, true), material(color));
+  parent.add(seam);
+}
+
+function addSageSofa() {
+  const parent = createFurnitureGroup("sageSofa");
+  const model = new THREE.Group();
+  model.scale.setScalar(furnitureScale());
+  parent.add(model);
+  const fabric = "#9bb6a0";
+  const edge = "#839d89";
+  addSoftBox(model, [0, 0.19, 0], [2.12, 0.30, 0.88], 0.06, edge);
+  addSoftBox(model, [0, 0.59, -0.36], [1.94, 0.70, 0.18], 0.07, edge);
+  for (const side of [-1, 1]) {
+    markPhotoSurface(addSoftBox(model, [side * 0.985, 0.38, 0.015], [0.19, 0.64, 0.91], 0.09, fabric));
+    const back = new THREE.Group();
+    back.position.set(side * 0.465, 0.70, -0.29);
+    back.rotation.x = -0.10;
+    model.add(back);
+    markPhotoSurface(addSoftBox(back, [0, -0.105, 0], [0.92, 0.31, 0.20], 0.075, fabric));
+    markPhotoSurface(addSoftBox(back, [0, 0.155, 0], [0.92, 0.25, 0.20], 0.075, fabric));
+    const seat = new THREE.Group();
+    seat.position.set(side * 0.445, 0, 0.13);
+    model.add(seat);
+    markPhotoSurface(addSoftBox(seat, [0, 0.395, 0], [0.89, 0.19, 0.69], 0.075, fabric));
+    addSeatPiping(seat, 0.875, 0.675, 0.07, 0.39, edge);
+    const pillow = markPhotoSurface(addSoftBox(model, [side * 0.77, 0.64, 0.08],
+      [0.37, 0.37, 0.13], 0.06, side < 0 ? "#8f8070" : "#dedad4"));
+    pillow.rotation.set(-0.22, side * -0.28, side * -0.43);
+  }
+}
+
+function addCrystalPendant() {
+  const parent = createFurnitureGroup("crystalPendant");
+  const ceiling = state.height - 0.035;
+  addCylinder(parent, [0, ceiling - 0.025, 0], 0.18, 0.18, 0.05, "#222326", 40);
+  addCylinder(parent, [0, ceiling - 0.053, 0], 0.16, 0.16, 0.012, "#141518", 40);
+  for (const side of [-1, 1]) {
+    const x = side * 0.12;
+    const cableLength = Math.min(state.height * 0.38, side < 0 ? 0.88 : 0.62);
+    const capTop = ceiling - 0.06 - cableLength;
+    addCylinder(parent, [x, capTop + cableLength / 2, 0], 0.003, 0.003, cableLength, "#696a69", 10);
+    addCylinder(parent, [x, capTop - 0.105, 0], 0.043, 0.043, 0.21, "#202124", 28,
+      { material: { metalness: 0.65, roughness: 0.28 } });
+    const crystalTop = capTop - 0.21;
+    const length = Math.min(0.52, state.height * 0.25);
+    const crystalY = crystalTop - length / 2;
+    const shell = new THREE.Mesh(new THREE.CylinderGeometry(0.043, 0.043, length, 32),
+      material("#e4f3fa", { transparent: true, opacity: 0.31, roughness: 0.12, metalness: 0.12, depthWrite: false }));
+    shell.position.set(x, crystalY, 0);
+    parent.add(shell);
+    addCylinder(parent, [x, crystalY, 0], 0.009, 0.009, length * 0.96, "#fff1d2", 16,
+      { castShadow: false, material: { emissive: "#ffda99", emissiveIntensity: 1.4 } });
+    addCylinder(parent, [x, crystalTop - length, 0], 0.042, 0.042, 0.009, "#e1e9e9", 28,
+      { castShadow: false, material: { metalness: 0.25, roughness: 0.2 } });
+    const bubbles = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6),
+      material("#f6f7ee", { emissive: "#ffe2ac", emissiveIntensity: 0.55, roughness: 0.25 }), 65);
+    const transform = new THREE.Object3D();
+    for (let i = 0; i < 65; i += 1) {
+      const angle = i * 2.39996;
+      const radius = 0.016 + ((i * 17) % 19) / 1000;
+      transform.position.set(x + Math.cos(angle) * radius, crystalTop - 0.012 - i / 65 * (length - 0.024), Math.sin(angle) * radius);
+      transform.scale.setScalar(0.0015 + ((i * 7) % 9) * 0.00055);
+      transform.updateMatrix();
+      bubbles.setMatrixAt(i, transform.matrix);
+    }
+    parent.add(bubbles);
+    const light = new THREE.PointLight(0xffdfaa, 6, 3, 2);
+    light.position.set(x, crystalY, 0);
+    parent.add(light);
   }
 }
 
@@ -775,11 +877,13 @@ function renderRoom() {
   addRoom();
   const builders = {
     sofa: addSofa,
+    sageSofa: addSageSofa,
     bed: addBed,
     table: addTable,
     kitchen: addKitchen,
     plant: addPlant,
     lamp: addLamp,
+    crystalPendant: addCrystalPendant,
     armchair: addArmchair,
     chair: addChair,
     desk: addDesk,
@@ -1265,6 +1369,17 @@ document.querySelectorAll(".preset-card").forEach((button) => button.addEventLis
 
 document.querySelectorAll(".furniture-card").forEach((button) => button.addEventListener("click", () => {
   const item = button.dataset.item;
+  if (item === "sageSofa" && !state.furniture.includes(item)) {
+    const old = state.positions.sofa || { x: 0, z: 0 };
+    const replacing = state.furniture.includes("sofa");
+    state.positions.sageSofa = { x: replacing ? old.x : 0, z: -state.depth / 2 + 0.72 * furnitureScale() + (replacing ? old.z : 0) };
+    if (replacing) state.furniture = state.furniture.filter((value) => value !== "sofa");
+  }
+  if (item === "sofa" && !state.furniture.includes(item) && state.furniture.includes("sageSofa")) {
+    const old = state.positions.sageSofa || { x: 0, z: 0 };
+    state.positions.sofa = { x: old.x, z: old.z + state.depth / 2 - 0.72 * furnitureScale() };
+    state.furniture = state.furniture.filter((value) => value !== "sageSofa");
+  }
   state.furniture = state.furniture.includes(item) ? state.furniture.filter((value) => value !== item) : [...state.furniture, item];
   if (state.furniture.includes(item)) state.activeFurniture = item;
   else if (state.activeFurniture === item) state.activeFurniture = state.furniture[0] || furnitureItems[0];
